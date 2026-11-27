@@ -192,7 +192,7 @@ exports.getSharedSocialPost = onRequest({ memory: "512MiB", timeoutSeconds: 60 }
   if (imageMatch) {
     try {
       const postId = imageMatch[1];
-      const snapshot = await db.collection("socialPosts").doc(postId).get();
+      const snapshot = await db.collection("SportsXtremeAdmin").doc("admin").collection("socialPosts").doc(postId).get();
       const post = snapshot.data();
       if (!snapshot.exists || post?.status !== "Published" || !Array.isArray(post.destinations) || !post.destinations.includes(PUBLIC_POST_DESTINATION)) {
         response.status(404).type("text/plain").send("Post not found");
@@ -214,7 +214,7 @@ exports.getSharedSocialPost = onRequest({ memory: "512MiB", timeoutSeconds: 60 }
 
   try {
     const postId = match[1];
-    const snapshot = await db.collection("socialPosts").doc(postId).get();
+    const snapshot = await db.collection("SportsXtremeAdmin").doc("admin").collection("socialPosts").doc(postId).get();
     const post = snapshot.data();
     if (!snapshot.exists || post?.status !== "Published" || !Array.isArray(post.destinations) || !post.destinations.includes(PUBLIC_POST_DESTINATION)) {
       response.status(404).type("text/plain").send("Post not found");
@@ -381,7 +381,7 @@ async function deliverAdminNotification(notificationRef, expectedStatus) {
 }
 
 /** Sends immediately when an admin creates or changes a notification to Published. */
-exports.sendAdminNotification = onDocumentWritten("notifications/{notificationId}", async (event) => {
+exports.sendAdminNotification = onDocumentWritten("SportsXtremeAdmin/admin/notifications/{notificationId}", async (event) => {
   const before = event.data?.before;
   const after = event.data?.after;
   if (!after?.exists || after.get("status") !== "Published") return;
@@ -392,7 +392,8 @@ exports.sendAdminNotification = onDocumentWritten("notifications/{notificationId
 /** Publishes scheduled admin notifications once their ISO-8601 time is due. */
 exports.sendScheduledAdminNotifications = onSchedule("every 1 minutes", async () => {
   const now = Date.now();
-  const scheduled = await db.collection("notifications").where("status", "==", "Scheduled").get();
+  const scheduled = await db.collection("SportsXtremeAdmin").doc("admin").collection("notifications")
+    .where("status", "==", "Scheduled").get();
   for (const notification of scheduled.docs) {
     const scheduledAtValue = notification.get("scheduledAt");
     const scheduledAt = typeof scheduledAtValue === "string" ? Date.parse(scheduledAtValue) : NaN;

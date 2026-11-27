@@ -3037,7 +3037,13 @@ class HomeScreenView @JvmOverloads constructor(
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
             if (bannerListener != null) return
-            bannerListener = FirebaseFirestore.getInstance().collection("appBanners")
+            // The admin panel stores app banners under
+            // SportsXtremeAdmin/admin/appBanners (rather than the legacy root
+            // appBanners collection).
+            bannerListener = FirebaseFirestore.getInstance()
+                .collection("SportsXtremeAdmin")
+                .document("admin")
+                .collection("appBanners")
                 .whereEqualTo("status", "Published")
                 .addSnapshotListener { snapshot, error ->
                     if (error != null) {
@@ -4462,7 +4468,10 @@ class HomeScreenView @JvmOverloads constructor(
                     if (postListener != null) return
                     feedLoadHandler.removeCallbacks(feedLoadTimeout)
                     feedLoadHandler.postDelayed(feedLoadTimeout, 8_000L)
-                    postListener = FirebaseFirestore.getInstance().collection("socialPosts")
+                    postListener = FirebaseFirestore.getInstance()
+                        .collection("SportsXtremeAdmin")
+                        .document("admin")
+                        .collection("socialPosts")
                         .whereEqualTo("status", "Published")
                         .whereArrayContains("destinations", "SportsXtreme App")
                         .addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, error ->

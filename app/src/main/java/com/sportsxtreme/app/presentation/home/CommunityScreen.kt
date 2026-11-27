@@ -1686,7 +1686,11 @@ private fun OpportunityCard(
                     onFailure("Sign in to report this listing")
                 } else {
                     val reportId = "${opportunity.id}_$reporterId"
-                    val reportRef = FirebaseFirestore.getInstance().collection("communityPostReports").document(reportId)
+                    val reportRef = FirebaseFirestore.getInstance()
+                        .collection("SportsXtremeAdmin")
+                        .document("admin")
+                        .collection("reports")
+                        .document(reportId)
                     reportRef.get().addOnSuccessListener { existingReport ->
                         if (existingReport.exists()) {
                             onFailure("You have already reported this listing")
