@@ -213,14 +213,8 @@ fun LeaderboardScreen(
                                     .await()
                                     .documents
                             }.associateBy { it.id }
-                        }.getOrDefault(emptyMap())
-                        val existingAccountIds = if (publicProfiles.isNotEmpty() || profileLookupIds.isEmpty()) {
-                            publicProfiles.keys
-                        } else {
-                            // A temporary profile lookup failure should not hide
-                            // otherwise valid leaderboard rows.
-                            linkedAccountIds.toSet()
-                        }
+                        }.getOrNull()
+                        val existingAccountIds = publicProfiles?.keys ?: linkedAccountIds.toSet()
                         if (!effectActive || revision != playerSnapshotRevision) return@launch
                         val missingLinkedAccounts = linkedAccountIds.toSet() - existingAccountIds
                         val records = documents.map { doc ->
@@ -236,7 +230,7 @@ fun LeaderboardScreen(
                             "All-rounder" -> doc.getLong("allRounderPoints") ?: 0L
                             else -> doc.getLong("battingPoints") ?: 0L
                         }
-                        val currentProfileName = publicProfiles[id]?.getString("name")
+                        val currentProfileName = publicProfiles?.get(id)?.getString("name")
                             ?.trim()
                             ?.takeIf(String::isNotBlank)
                         val name = currentProfileName ?: doc.getString("name").orEmpty().ifBlank { playerId }
