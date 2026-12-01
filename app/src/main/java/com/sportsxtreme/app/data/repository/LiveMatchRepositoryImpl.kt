@@ -28,17 +28,31 @@ class LiveMatchRepositoryImpl @Inject constructor(
     override fun observeLiveMatches(): Flow<Resource<List<LiveMatch>>> = channelFlow {
         launch {
             liveMatchDao.observeAll()
-                .map { entities -> entities.map { it.toDomain() } }
-                .collect { cached -> send(Resource.Success(cached)) }
+                .map { entities ->
+                    val nowEpochMs = System.currentTimeMillis()
+                    entities.asSequence()
+                        .filterNot { it.matchId == PLACEHOLDER_MATCH_ID }
+                        .map { it.toDomain() }
+                        .toList()
+                        .toHomeFeed(nowEpochMs)
+                }
+                .collect { cached ->
+                    // A fresh install has an empty Room table. Keep the home
+                    // section loading until Firestore supplies its first result
+                    // instead of presenting that temporary cache miss as no matches.
+                    if (cached.isNotEmpty()) send(Resource.Success(cached))
+                }
         }
         launch {
             firestoreLiveMatchDataSource.observeLiveMatches()
                 .catch { error -> send(Resource.Error(error.message ?: "Unable to load live matches")) }
                 .collect { remoteMatches ->
-                    // Firestore is authoritative: reconcile the full snapshot
-                    // so removed matches cannot linger or be restored from Room.
-                    liveMatchDao.replaceAll(remoteMatches.map { it.toEntity() })
-                    send(Resource.Success(remoteMatches))
+                    val nowEpochMs = System.currentTimeMillis()
+                    val homeMatches = remoteMatches
+                        .filterNot { it.matchId == PLACEHOLDER_MATCH_ID }
+                        .toHomeFeed(nowEpochMs)
+                    liveMatchDao.replaceAll(homeMatches.map { it.toEntity() })
+                    send(Resource.Success(homeMatches))
                 }
         }
     }
@@ -71,9 +85,13 @@ class LiveMatchRepositoryImpl @Inject constructor(
         teamBName = teamBName,
         teamAShortName = teamAShortName,
         teamBShortName = teamBShortName,
+        teamALogoUrl = teamALogoUrl,
+        teamBLogoUrl = teamBLogoUrl,
         status = status.name,
         score = score,
         wickets = wickets,
+        firstInningsScore = firstInningsScore,
+        firstInningsWickets = firstInningsWickets,
         overs = overs,
         currentRunRate = currentRunRate,
         requiredRunRate = requiredRunRate,
@@ -109,9 +127,13 @@ class LiveMatchRepositoryImpl @Inject constructor(
         teamBName = teamBName,
         teamAShortName = teamAShortName,
         teamBShortName = teamBShortName,
+        teamALogoUrl = teamALogoUrl,
+        teamBLogoUrl = teamBLogoUrl,
         status = runCatching { MatchStatus.valueOf(status) }.getOrDefault(MatchStatus.CREATED),
         score = score,
         wickets = wickets,
+        firstInningsScore = firstInningsScore,
+        firstInningsWickets = firstInningsWickets,
         overs = overs,
         currentRunRate = currentRunRate,
         requiredRunRate = requiredRunRate,
@@ -136,4 +158,33 @@ class LiveMatchRepositoryImpl @Inject constructor(
         updatedAtEpochMs = updatedAtEpochMs,
         tournamentStage = tournamentStage
     )
+
+    private fun isFreshLiveMatch(match: LiveMatch, nowEpochMs: Long): Boolean =
+        match.isActivelyPlaying &&
+            match.updatedAtEpochMs > 0L &&
+            nowEpochMs - match.updatedAtEpochMs <= MAX_LIVE_SCORE_AGE_MS
+
+    private fun List<LiveMatch>.toHomeFeed(nowEpochMs: Long): List<LiveMatch> {
+        val activeMatches = filter { isFreshLiveMatch(it, nowEpochMs) }
+        val recentNonLiveMatches = asSequence()
+            .filter { match ->
+                match.isCompleted || match.isAbandoned || match.isPaused ||
+                    match.status == MatchStatus.INNINGS_BREAK
+            }
+            .filter { it.updatedAtEpochMs > 0L }
+            .filter { match ->
+                match.isCompleted || match.isAbandoned ||
+                    nowEpochMs - match.updatedAtEpochMs <= MAX_LIVE_SCORE_AGE_MS
+            }
+            .sortedByDescending { it.updatedAtEpochMs }
+            .take(MAX_RECENT_MATCHES)
+            .toList()
+        return activeMatches + recentNonLiveMatches
+    }
+
+    private companion object {
+        const val PLACEHOLDER_MATCH_ID = "mock-live-match-1"
+        const val MAX_LIVE_SCORE_AGE_MS = 2 * 60 * 60 * 1000L
+        const val MAX_RECENT_MATCHES = 5
+    }
 }

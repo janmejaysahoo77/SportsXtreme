@@ -520,7 +520,37 @@ service cloud.firestore {
         && validNotification(request.resource.data);
       allow delete: if hasAdminPortalRole(['Super Admin', 'Marketing Manager']);
     }
+    // Current admin portal location for scheduled and published notifications.
+    match /SportsXtremeAdmin/admin/notifications/{id} {
+      allow get, list: if hasAdminPortalRole(['Super Admin', 'Marketing Manager'])
+        || (isSignedIn() && resource.data.status == 'Published');
+      allow create: if hasAdminPortalRole(['Super Admin', 'Marketing Manager'])
+        && request.resource.data.keys().hasOnly([
+          'id', 'title', 'message', 'scheduledAt', 'status',
+          'createdAt', 'updatedAt', 'createdBy', 'publishedAt'
+        ])
+        && request.resource.data.id == id
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string
+        && validNotification(request.resource.data);
+      allow update: if hasAdminPortalRole(['Super Admin', 'Marketing Manager'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'message', 'scheduledAt', 'status', 'updatedAt', 'publishedAt'
+        ])
+        && request.resource.data.updatedAt is string
+        && validNotification(request.resource.data);
+      allow delete: if hasAdminPortalRole(['Super Admin', 'Marketing Manager']);
+    }
     match /appBanners/{id} {
+      allow read: if resource.data.status == 'Published'
+        || hasAdminPortalRole(['Super Admin', 'Content Manager']);
+      allow create, update, delete: if hasAdminPortalRole(['Super Admin', 'Content Manager']);
+    }
+    // Current admin portal schema: SportsXtremeAdmin/admin/appBanners/{id}.
+    // Firestore rules on a parent document do not grant access to its
+    // subcollections, so this path needs its own published-read rule.
+    match /SportsXtremeAdmin/admin/appBanners/{id} {
       allow read: if resource.data.status == 'Published'
         || hasAdminPortalRole(['Super Admin', 'Content Manager']);
       allow create, update, delete: if hasAdminPortalRole(['Super Admin', 'Content Manager']);
@@ -558,8 +588,81 @@ service cloud.firestore {
         allow update: if false;
       }
     }
+    // Current admin portal location for the Home feed. Likes remain beneath
+    // each post, so authorize them against this nested post document.
+    match /SportsXtremeAdmin/admin/socialPosts/{id} {
+      allow read: if (resource.data.status == 'Published'
+          && 'destinations' in resource.data
+          && 'SportsXtreme App' in resource.data.destinations)
+        || hasAdminPortalRole(['Super Admin', 'Marketing Manager', 'Content Manager']);
+      allow create, update, delete: if hasAdminPortalRole(['Super Admin', 'Marketing Manager', 'Content Manager']);
+
+      match /likes/{userId} {
+        function postIsPublishedForApp() {
+          let post = get(/databases/$(database)/documents/SportsXtremeAdmin/admin/socialPosts/$(id)).data;
+          return post.status == 'Published'
+              && 'destinations' in post
+              && 'SportsXtreme App' in post.destinations;
+        }
+
+        allow read: if postIsPublishedForApp();
+        allow create: if request.auth != null
+            && request.auth.uid == userId
+            && postIsPublishedForApp()
+            && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+            && request.resource.data.uid == request.auth.uid;
+        allow delete: if request.auth != null
+            && request.auth.uid == userId
+            && postIsPublishedForApp();
+        allow update: if false;
+      }
+    }
     match /reports/{id} {
       allow read, create, update: if hasAdminPortalRole(['Super Admin', 'Moderator']);
+      allow delete: if false;
+    }
+    // Community listings report into the admin portal's reports queue. A
+    // reporter may create/check only their deterministic report; moderators
+    // can review it, while client deletion remains disabled.
+    match /SportsXtremeAdmin/admin/reports/{reportId} {
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['postId', 'postOwnerId', 'reporterId', 'reason', 'description', 'status', 'createdAt'])
+        && reportId == request.resource.data.postId + '_' + request.auth.uid
+        && request.resource.data.postId is string
+        && exists(/databases/$(database)/documents/communityProfiles/$(request.resource.data.postId))
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.postOwnerId == get(/databases/$(database)/documents/communityProfiles/$(request.resource.data.postId)).data.ownerId
+        && request.resource.data.postOwnerId != request.auth.uid
+        && request.resource.data.reason in [
+          'Spam or misleading listing', 'Fake identity or impersonation',
+          'Inappropriate or offensive content', 'Phone number or contact misuse',
+          'Fraud or scam', 'Not sports-related', 'Duplicate listing', 'Other'
+        ]
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 1000
+        && request.resource.data.status == 'OPEN'
+        && request.resource.data.createdAt == request.time
+        && !exists(/databases/$(database)/documents/SportsXtremeAdmin/admin/reports/$(reportId));
+      allow get: if canReviewCommunityPostReports()
+        || (isSignedIn() && (!exists(/databases/$(database)/documents/SportsXtremeAdmin/admin/reports/$(reportId))
+          || resource.data.reporterId == request.auth.uid));
+      allow list: if canReviewCommunityPostReports();
+      allow update: if canReviewCommunityPostReports()
+        && request.resource.data.keys().hasOnly([
+          'postId', 'postOwnerId', 'reporterId', 'reason', 'description',
+          'status', 'createdAt', 'reviewedAt', 'reviewedBy', 'actionTaken'
+        ])
+        && request.resource.data.postId == resource.data.postId
+        && request.resource.data.postOwnerId == resource.data.postOwnerId
+        && request.resource.data.reporterId == resource.data.reporterId
+        && request.resource.data.reason == resource.data.reason
+        && request.resource.data.description == resource.data.description
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.status in ['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'DISMISSED']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.actionTaken is string
+        && request.resource.data.actionTaken.size() <= 500;
       allow delete: if false;
     }
     match /supportTickets/{id} {

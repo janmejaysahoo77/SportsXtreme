@@ -348,14 +348,16 @@ private fun DocumentSnapshot.toPlayerCricketMatch(teamLogosById: Map<String, Str
     val battingTeamId = liveScore?.get("battingTeamId") as? String
     val leftScore = liveScoreText.takeIf { battingTeamId != null && battingTeamId == teamAId }
     val innings = get("innings") as? List<*>
-    fun inningsScore(teamId: String?): String? = innings.orEmpty()
-        .mapNotNull { it as? Map<*, *> }
-        .lastOrNull { it["battingTeamId"] == teamId }
+    val inningsEntries = innings.orEmpty().mapNotNull { it as? Map<*, *> }
+    fun inningsScore(teamId: String?): String? = inningsEntries
+        .filter { it["battingTeamId"] == teamId }
+        .minByOrNull { (it["number"] as? Number)?.toInt() ?: Int.MAX_VALUE }
         ?.let { entry ->
-            val runs = (entry["score"] as? Number)?.toInt() ?: return@let null
+            val runs = ((entry["score"] ?: entry["totalScore"]) as? Number)?.toInt() ?: return@let null
             val wickets = (entry["wickets"] as? Number)?.toInt() ?: 0
             val balls = (entry["legalBalls"] as? Number)?.toInt() ?: 0
-            "$runs/$wickets (${balls / 6}.${balls % 6})"
+            val overs = entry["overs"] as? String ?: "${balls / 6}.${balls % 6}"
+            "$runs/$wickets ($overs)"
         }
     val finalLeftScore = leftScore ?: inningsScore(teamAId)
     val rightScore = liveScoreText.takeIf { battingTeamId != null && battingTeamId == teamBId }
@@ -513,6 +515,7 @@ fun MyCricketScreen(
     var selectedTournamentSegment by remember { mutableIntStateOf(0) }
     var teamSearchQuery by remember { mutableStateOf("") }
     var tournamentPendingDeletion by remember { mutableStateOf<Tournament?>(null) }
+    var deletingTournamentId by remember { mutableStateOf<String?>(null) }
     var teamPendingLeave by remember { mutableStateOf<CricketTeam?>(null) }
     var isLeavingTeam by remember { mutableStateOf(false) }
     val leftTeamIds = remember { androidx.compose.runtime.mutableStateListOf<String>() }
@@ -719,15 +722,23 @@ fun MyCricketScreen(
 
         tournamentPendingDeletion?.let { tournament ->
             AlertDialog(
-                onDismissRequest = { tournamentPendingDeletion = null },
+                onDismissRequest = { if (deletingTournamentId == null) tournamentPendingDeletion = null },
                 title = { Text("Delete tournament?") },
-                text = { Text("${tournament.name} and its associated data will be deleted.") },
+                text = {
+                    if (deletingTournamentId == tournament.id) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(22.dp), color = CricketAccent, strokeWidth = 2.dp)
+                            Text("Deleting tournament…", modifier = Modifier.padding(start = 12.dp))
+                        }
+                    } else Text("${tournament.name} and its associated data will be deleted.")
+                },
                 confirmButton = {
-                    TextButton(onClick = {
+                    TextButton(enabled = deletingTournamentId == null, onClick = {
                         val viewModel = hostTournamentsViewModel
                         if (viewModel == null) {
                             Toast.makeText(context, "Unable to delete tournament", Toast.LENGTH_SHORT).show()
                         } else {
+                            deletingTournamentId = tournament.id
                             viewModel.deleteTournament(tournament.id) { result ->
                                 when (result) {
                                     is Resource.Success -> Toast.makeText(context, "Tournament deleted", Toast.LENGTH_SHORT).show()
@@ -738,13 +749,19 @@ fun MyCricketScreen(
                                     ).show()
                                     is Resource.Loading -> Unit
                                 }
+                                deletingTournamentId = null
+                                tournamentPendingDeletion = null
                             }
+                            return@TextButton
                         }
                         tournamentPendingDeletion = null
-                    }) { Text("Delete") }
+                    }) {
+                        if (deletingTournamentId == tournament.id) CircularProgressIndicator(Modifier.size(18.dp), color = CricketAccent, strokeWidth = 2.dp)
+                        else Text("Delete")
+                    }
                 },
                 dismissButton = {
-                    TextButton(onClick = { tournamentPendingDeletion = null }) { Text("Cancel") }
+                    TextButton(enabled = deletingTournamentId == null, onClick = { tournamentPendingDeletion = null }) { Text("Cancel") }
                 }
             )
         }

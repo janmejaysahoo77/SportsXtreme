@@ -316,6 +316,7 @@ class MatchRepositoryImpl @Inject constructor(
     override suspend fun startMatch(matchId: String): Resource<MatchState> = runCatching {
         database.withTransaction {
             val match = requireMatch(matchId)
+            require(match.teamAId != match.teamBId) { "Team A and Team B cannot be the same team" }
             val battingTeamId = requireNotNull(match.battingTeamId) { "Toss must be completed first" }
             val bowlingTeamId = requireNotNull(match.bowlingTeamId) { "Toss must be completed first" }
             val now = System.currentTimeMillis()
@@ -869,7 +870,11 @@ class MatchRepositoryImpl @Inject constructor(
     }
 
     private suspend fun Match.toInitialLiveScore(): LiveScorePayload {
+        val firstInnings = innings.firstOrNull { it.number == 1 }
         val currentInnings = innings.lastOrNull()
+        val isSecondInnings = (currentInnings != null && currentInnings.number > 1) || status == MatchStatus.COMPLETED
+        val firstInningsScore = if (isSecondInnings || currentInnings?.target != null) firstInnings?.score else null
+        val firstInningsWickets = if (isSecondInnings || currentInnings?.target != null) firstInnings?.wickets else null
         val legalBalls = currentInnings?.legalBalls ?: 0
         val score = currentInnings?.score ?: 0
         val striker = currentInnings?.strikerId?.let { playerDao.getPlayer(it) }
@@ -902,7 +907,9 @@ class MatchRepositoryImpl @Inject constructor(
             bowlerRuns = 0,
             bowlerWickets = 0,
             matchStatusNote = "Powerplay",
-            updatedAtEpochMs = updatedAtEpochMs
+            updatedAtEpochMs = updatedAtEpochMs,
+            firstInningsScore = firstInningsScore,
+            firstInningsWickets = firstInningsWickets
         )
     }
 

@@ -11,6 +11,10 @@ const { defineSecret } = require("firebase-functions/params");
 const leaderboardScoring = require("./leaderboardScoring");
 const { projectPublicProfile } = require("./userProfileProjection");
 const { parseMatchInviteToken, hashMatchInviteSecret, matchInviteUnavailableReason } = require("./matchInviteToken");
+const {
+  consumePhoneRegistrationRateLimit,
+  createPhoneRegistrationHandler
+} = require("./phoneRegistration");
 
 initializeApp();
 
@@ -38,6 +42,43 @@ function escapeHtml(value) {
     "'": "&#39;"
   })[character]);
 }
+
+function accountDeletionKey(kind, value) {
+  const normalized = String(value || "").trim().toLowerCase();
+  return normalized ? crypto.createHash("sha256").update(`${kind}:${normalized}`).digest("hex") : null;
+}
+
+exports.assertAccountAccess = onCall(async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Sign in to continue.");
+  const token = request.auth.token || {};
+  const keys = [
+    `uid_${accountDeletionKey("uid", uid)}`,
+    `email_${accountDeletionKey("email", token.email)}`,
+    `phone_${accountDeletionKey("phone", token.phone_number)}`,
+  ].filter((key) => !key.endsWith("null"));
+  const snapshots = await Promise.all(keys.map((key) => db.collection("deletedAccountIdentities").doc(key).get()));
+  if (snapshots.some((snapshot) => snapshot.exists)) {
+    throw new HttpsError("permission-denied", "This account was deleted and can no longer be used.");
+  }
+  return { allowed: true };
+});
+
+exports.isPhoneNumberRegistered = onCall(
+  { enforceAppCheck: true },
+  createPhoneRegistrationHandler({
+    checkRateLimit: (sourceHash) => consumePhoneRegistrationRateLimit(db, sourceHash),
+    lookupPhone: async (phoneNumber) => {
+      try {
+        await getAuth().getUserByPhoneNumber(phoneNumber);
+        return true;
+      } catch (error) {
+        if (error.code === "auth/user-not-found") return false;
+        throw error;
+      }
+    }
+  })
+);
 
 function sharedPostImageValue(post) {
   for (const key of ["imageUrl", "imageURL", "image", "imagePath", "storagePath"]) {
@@ -151,7 +192,7 @@ exports.getSharedSocialPost = onRequest({ memory: "512MiB", timeoutSeconds: 60 }
   if (imageMatch) {
     try {
       const postId = imageMatch[1];
-      const snapshot = await db.collection("socialPosts").doc(postId).get();
+      const snapshot = await db.collection("SportsXtremeAdmin").doc("admin").collection("socialPosts").doc(postId).get();
       const post = snapshot.data();
       if (!snapshot.exists || post?.status !== "Published" || !Array.isArray(post.destinations) || !post.destinations.includes(PUBLIC_POST_DESTINATION)) {
         response.status(404).type("text/plain").send("Post not found");
@@ -173,7 +214,7 @@ exports.getSharedSocialPost = onRequest({ memory: "512MiB", timeoutSeconds: 60 }
 
   try {
     const postId = match[1];
-    const snapshot = await db.collection("socialPosts").doc(postId).get();
+    const snapshot = await db.collection("SportsXtremeAdmin").doc("admin").collection("socialPosts").doc(postId).get();
     const post = snapshot.data();
     if (!snapshot.exists || post?.status !== "Published" || !Array.isArray(post.destinations) || !post.destinations.includes(PUBLIC_POST_DESTINATION)) {
       response.status(404).type("text/plain").send("Post not found");
@@ -340,7 +381,7 @@ async function deliverAdminNotification(notificationRef, expectedStatus) {
 }
 
 /** Sends immediately when an admin creates or changes a notification to Published. */
-exports.sendAdminNotification = onDocumentWritten("notifications/{notificationId}", async (event) => {
+exports.sendAdminNotification = onDocumentWritten("SportsXtremeAdmin/admin/notifications/{notificationId}", async (event) => {
   const before = event.data?.before;
   const after = event.data?.after;
   if (!after?.exists || after.get("status") !== "Published") return;
@@ -351,7 +392,8 @@ exports.sendAdminNotification = onDocumentWritten("notifications/{notificationId
 /** Publishes scheduled admin notifications once their ISO-8601 time is due. */
 exports.sendScheduledAdminNotifications = onSchedule("every 1 minutes", async () => {
   const now = Date.now();
-  const scheduled = await db.collection("notifications").where("status", "==", "Scheduled").get();
+  const scheduled = await db.collection("SportsXtremeAdmin").doc("admin").collection("notifications")
+    .where("status", "==", "Scheduled").get();
   for (const notification of scheduled.docs) {
     const scheduledAtValue = notification.get("scheduledAt");
     const scheduledAt = typeof scheduledAtValue === "string" ? Date.parse(scheduledAtValue) : NaN;
@@ -908,6 +950,8 @@ exports.deleteAccount = onCall({
     throw new HttpsError("failed-precondition", "Cloudinary is not configured on the server.");
   }
 
+  const authUser = await getAuth().getUser(uid);
+
   const publicId = `profile_photos/${uid}`;
   const timestamp = Math.floor(Date.now() / 1000);
   const invalidate = "true";
@@ -996,6 +1040,19 @@ exports.deleteAccount = onCall({
     }
   }
 
+  const identityKeys = [
+    [`uid_${accountDeletionKey("uid", uid)}`, "uid"],
+    [`email_${accountDeletionKey("email", authUser.email)}`, "email"],
+    [`phone_${accountDeletionKey("phone", authUser.phoneNumber)}`, "phone"],
+  ].filter(([key]) => !key.endsWith("null"));
+  const deletionBatch = db.batch();
+  for (const [key, kind] of identityKeys) {
+    deletionBatch.set(db.collection("deletedAccountIdentities").doc(key), {
+      kind,
+      deletedAt: FieldValue.serverTimestamp(),
+    });
+  }
+  await deletionBatch.commit();
   await getAuth().deleteUser(uid);
   return { deleted: true };
 });

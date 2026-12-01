@@ -82,6 +82,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -175,6 +178,7 @@ class ScorecardActivity : ComponentActivity() {
             var deliveryDocuments = emptyList<DocumentSnapshot>()
             val playerNames = mutableMapOf<String, String>()
             val playerNameLookups = mutableSetOf<String>()
+            val teamLogoLookups = mutableSetOf<String>()
             val pendingPlayerNameLookups = mutableSetOf<String>()
             fun refreshPartnership() {
                 val current = match.value.copy(
@@ -196,6 +200,8 @@ class ScorecardActivity : ComponentActivity() {
                     lastSixBalls = deliveries.lastSixBallOutcomes(),
                     scorecardBatting = scorecardDeliveries.scorecardBattingRows(current, playerNames),
                     scorecardBowling = scorecardDeliveries.scorecardBowlingRows(current, playerNames),
+                    fallOfWickets = deliveries.fallOfWickets(playerNames),
+                    highestPartnership = deliveries.highestPartnership(),
                     battedTeamIds = current.battedTeamIds + scorecardDeliveries.mapNotNull { it["battingTeamId"] as? String }
                 )
             }
@@ -212,6 +218,22 @@ class ScorecardActivity : ComponentActivity() {
                     match.value = snapshot.toMatchDetail(match.value)
                     val teamIds = listOf(match.value.leftTeamId, match.value.rightTeamId)
                         .filter(String::isNotBlank)
+                    teamIds.filter(teamLogoLookups::add).forEach { teamId ->
+                        lifecycleScope.launch {
+                            val logoUrl = runCatching {
+                                val teamDoc = firestore.collection("teams").document(teamId).get().await()
+                                listOf("logoUrl", "teamLogoUrl", "photoUrl")
+                                    .firstNotNullOfOrNull { key -> teamDoc.getString(key)?.takeIf(String::isNotBlank) }
+                            }.getOrNull().orEmpty()
+                            if (logoUrl.isNotBlank() && !isFinishing && !isDestroyed) {
+                                match.value = when (teamId) {
+                                    match.value.leftTeamId -> match.value.copy(leftLogoUrl = match.value.leftLogoUrl.ifBlank { logoUrl })
+                                    match.value.rightTeamId -> match.value.copy(rightLogoUrl = match.value.rightLogoUrl.ifBlank { logoUrl })
+                                    else -> match.value
+                                }
+                            }
+                        }
+                    }
                     val lookupsToStart = teamIds.filter { teamId ->
                         playerNameLookups.add(teamId).also { isNew ->
                             if (isNew) pendingPlayerNameLookups.add(teamId)
@@ -325,6 +347,12 @@ class ScorecardActivity : ComponentActivity() {
             ?: previous.leftName
         val teamBName = teamB?.displayName("teamBShortName", "teamBName", liveScore)
             ?: previous.rightName
+        val teamALogoUrl = (teamA?.get("logoUrl") as? String)?.takeIf(String::isNotBlank)
+            ?: (teamA?.get("teamLogoUrl") as? String)?.takeIf(String::isNotBlank)
+            ?: (liveScore?.get("teamALogoUrl") as? String).orEmpty()
+        val teamBLogoUrl = (teamB?.get("logoUrl") as? String)?.takeIf(String::isNotBlank)
+            ?: (teamB?.get("teamLogoUrl") as? String)?.takeIf(String::isNotBlank)
+            ?: (liveScore?.get("teamBLogoUrl") as? String).orEmpty()
         val innings = (get("innings") as? List<*>)?.filterIsInstance<Map<*, *>>().orEmpty()
         val currentBattingTeamId = (liveScore?.get("battingTeamId") as? String)
             ?: (innings.lastOrNull()?.get("battingTeamId") as? String)
@@ -433,10 +461,12 @@ class ScorecardActivity : ComponentActivity() {
                 ?: getString("selectedStage") ?: previous.round).orEmpty(),
             leftName = teamAName,
             leftTeamId = teamAId,
+            leftLogoUrl = teamALogoUrl,
             leftScore = leftScore,
             leftOvers = leftOvers,
             rightName = teamBName,
             rightTeamId = teamBId,
+            rightLogoUrl = teamBLogoUrl,
             rightScore = rightScore,
             rightOvers = rightOvers,
             venue = getString("venue")?.takeIf(String::isNotBlank).orEmpty(),
@@ -512,10 +542,12 @@ class ScorecardActivity : ComponentActivity() {
             round = intent.getStringExtra(EXTRA_ROUND)?.takeIf(String::isNotBlank).orEmpty(),
             leftName = intent.getStringExtra(EXTRA_LEFT_NAME)?.takeIf(String::isNotBlank) ?: "TEAM A",
             leftTeamId = "",
+            leftLogoUrl = "",
             leftScore = intent.getStringExtra(EXTRA_LEFT_SCORE) ?: "—",
             leftOvers = intent.getStringExtra(EXTRA_LEFT_OVERS).orEmpty(),
             rightName = intent.getStringExtra(EXTRA_RIGHT_NAME)?.takeIf(String::isNotBlank) ?: "TEAM B",
             rightTeamId = "",
+            rightLogoUrl = "",
             rightScore = intent.getStringExtra(EXTRA_RIGHT_SCORE) ?: "—",
             rightOvers = intent.getStringExtra(EXTRA_RIGHT_OVERS).orEmpty(),
             target = intent.getStringExtra(EXTRA_TARGET) ?: "—",
@@ -551,10 +583,12 @@ private data class MatchDetail(
     val round: String,
     val leftName: String,
     val leftTeamId: String,
+    val leftLogoUrl: String = "",
     val leftScore: String,
     val leftOvers: String,
     val rightName: String,
     val rightTeamId: String,
+    val rightLogoUrl: String = "",
     val rightScore: String,
     val rightOvers: String,
     val venue: String,
@@ -579,6 +613,8 @@ private data class MatchDetail(
     val battedTeamIds: Set<String> = emptySet(),
     val scorecardBatting: Map<String, List<ScorecardBattingRow>> = emptyMap(),
     val scorecardBowling: Map<String, List<ScorecardBowlingRow>> = emptyMap(),
+    val fallOfWickets: List<WicketFall> = emptyList(),
+    val highestPartnership: Int = 0,
     val scorecardViews: Long = 0L,
     val win: String,
     val note: String
@@ -619,6 +655,7 @@ private data class CurrentBowlingFigures(
 )
 
 private data class BallOutcome(val label: String, val kind: String)
+private data class WicketFall(val wickets: Int, val runs: Int, val over: String, val batter: String)
 private data class ScorecardBattingRow(
     val playerId: String,
     val name: String,
@@ -773,6 +810,47 @@ private fun List<DocumentSnapshot>.activeInningsDeliveries(match: MatchDetail): 
         it["eventType"] != "REVERSAL" && (it["deliveryId"] as? String) !in reversedDeliveryIds
     }
     return activeDeliveries
+}
+
+private fun List<Map<String, Any?>>.fallOfWickets(playerNames: Map<String, String>): List<WicketFall> {
+    var runs = 0
+    var wickets = 0
+    var legalBalls = 0
+    return mapNotNull { delivery ->
+        val deliveryRuns = ((delivery["runs"] as? Number)?.toInt() ?: 0) +
+            ((delivery["extras"] as? Number)?.toInt() ?: 0)
+        runs += deliveryRuns
+        val dismissedId = (delivery["dismissedPlayerId"] as? String).orEmpty()
+        val dismissalType = (delivery["dismissalType"] as? String).orEmpty()
+        val isWicket = dismissedId.isNotBlank() && dismissalType.isNotBlank() &&
+            dismissalType !in setOf("NONE", "RETIRED_HURT")
+        val fall = if (isWicket) {
+            wickets += 1
+            val batter = playerNames.resolvePlayerName(
+                dismissedId,
+                (delivery["dismissedPlayerName"] as? String) ?: (delivery["batsmanName"] as? String)
+            )
+            WicketFall(wickets, runs, "${legalBalls / 6}.${legalBalls % 6}", batter)
+        } else null
+        if (delivery["isLegalDelivery"] as? Boolean ?: true) legalBalls += 1
+        fall
+    }
+}
+
+private fun List<Map<String, Any?>>.highestPartnership(): Int {
+    var stand = 0
+    var highest = 0
+    forEach { delivery ->
+        stand += ((delivery["runs"] as? Number)?.toInt() ?: 0) +
+            ((delivery["extras"] as? Number)?.toInt() ?: 0)
+        val dismissedId = (delivery["dismissedPlayerId"] as? String).orEmpty()
+        val dismissalType = (delivery["dismissalType"] as? String).orEmpty()
+        if (dismissedId.isNotBlank() && dismissalType.isNotBlank() && dismissalType !in setOf("NONE", "RETIRED_HURT")) {
+            highest = maxOf(highest, stand)
+            stand = 0
+        }
+    }
+    return maxOf(highest, stand)
 }
 
 private fun List<Map<String, Any?>>.calculateCurrentPartnership(match: MatchDetail): CurrentPartnership {
@@ -1049,7 +1127,7 @@ private fun ScorecardTabs(
             TabButton(
                 label = label,
                 selected = selectedTab == index,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = true),
                 onClick = { onTabSelected(index) }
             )
         }
@@ -1076,14 +1154,14 @@ private fun TabButton(label: String, selected: Boolean, modifier: Modifier, onCl
                 RoundedCornerShape(23.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text(
             text = label,
             color = if (selected) Accent else Color(0xFFB7C1BD),
-            fontSize = 12.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Black,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -1242,8 +1320,18 @@ private fun MatchHero(match: MatchDetail) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            CompactTeam(match.leftName, match.leftScore, match.leftOvers, DetailIcon.SHIELD, Modifier.weight(1f))
-            CompactTeam(match.rightName, match.rightScore, match.rightOvers, DetailIcon.BOLT, Modifier.weight(1f))
+            val leftIsFirstBatting = when {
+                match.battingTeamIsLeft == null -> true
+                match.isFirstInnings -> match.battingTeamIsLeft
+                else -> !match.battingTeamIsLeft
+            }
+            if (leftIsFirstBatting) {
+                CompactTeam(match.leftName, match.leftScore, match.leftOvers, match.leftLogoUrl, DetailIcon.SHIELD, Modifier.weight(1f))
+                CompactTeam(match.rightName, match.rightScore, match.rightOvers, match.rightLogoUrl, DetailIcon.BOLT, Modifier.weight(1f))
+            } else {
+                CompactTeam(match.rightName, match.rightScore, match.rightOvers, match.rightLogoUrl, DetailIcon.BOLT, Modifier.weight(1f))
+                CompactTeam(match.leftName, match.leftScore, match.leftOvers, match.leftLogoUrl, DetailIcon.SHIELD, Modifier.weight(1f))
+            }
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1260,7 +1348,7 @@ private fun MatchHero(match: MatchDetail) {
 }
 
 @Composable
-private fun CompactTeam(name: String, score: String, detail: String, icon: DetailIcon, modifier: Modifier) {
+private fun CompactTeam(name: String, score: String, detail: String, logoUrl: String, icon: DetailIcon, modifier: Modifier) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -1275,6 +1363,14 @@ private fun CompactTeam(name: String, score: String, detail: String, icon: Detai
             contentAlignment = Alignment.Center
         ) {
             DetailIconView(icon, Color(0xFFE2E9E6), Modifier.size(18.dp))
+            if (logoUrl.isNotBlank()) {
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current).data(logoUrl).build(),
+                    contentDescription = "$name team logo",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                )
+            }
         }
         Spacer(Modifier.height(4.dp))
         Text(name, color = SoftText, fontSize = 8.sp, fontWeight = FontWeight.Black)
@@ -1605,7 +1701,7 @@ private fun SummaryTab(match: MatchDetail) {
     CurrentBowlingCard(match)
     RunWormPanel(match)
     MatchInsights(match)
-    FallOfWicketsPremium()
+    FallOfWicketsPremium(match)
 }
 
 @Composable
@@ -2085,15 +2181,26 @@ private fun LegendLine(label: String, color: Color, dashed: Boolean) {
 @Composable
 private fun MatchInsights(match: MatchDetail) {
     SectionPanel("MATCH INSIGHTS") {
+        val battingTeamId = if (match.battingTeamIsLeft == true) match.leftTeamId else match.rightTeamId
+        val bowlingTeamId = if (battingTeamId == match.leftTeamId) match.rightTeamId else match.leftTeamId
+        val bestBowler = match.scorecardBowling[bowlingTeamId].orEmpty()
+            .maxWithOrNull(compareBy<ScorecardBowlingRow> { it.wickets }.thenBy { -(it.runs) })
+        val scheduledOvers = (match.scheduledBalls ?: 0) / 6
+        val currentRuns = (if (match.battingTeamIsLeft == true) match.leftScore else match.rightScore)
+            .substringBefore('/').toIntOrNull()
+        val projected = currentRuns?.let { runs ->
+            val rate = match.currentRunRate.toDoubleOrNull()
+            if (rate != null && scheduledOvers > 0) (rate * scheduledOvers).toInt().toString() else "—"
+        } ?: "—"
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            InsightMetric("Projected", "168", Modifier.weight(1f))
-            InsightMetric("CRR", "7.61", Modifier.weight(1f))
+            InsightMetric("Projected", projected, Modifier.weight(1f))
+            InsightMetric("CRR", match.currentRunRate, Modifier.weight(1f))
             InsightMetric("RRR", match.rrr, Modifier.weight(1f))
         }
         Spacer(Modifier.height(7.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            InsightMetric("Best Bowler", "JH 2/22", Modifier.weight(1f))
-            InsightMetric("High P'ship", "52", Modifier.weight(1f))
+            InsightMetric("Best Bowler", bestBowler?.let { "${it.name} ${it.wickets}/${it.runs}" } ?: "—", Modifier.weight(1f))
+            InsightMetric("High P'ship", if (match.highestPartnership > 0) match.highestPartnership.toString() else "—", Modifier.weight(1f))
         }
         Spacer(Modifier.height(9.dp))
         WinPredictor(match)
@@ -2118,11 +2225,18 @@ private fun InsightMetric(label: String, value: String, modifier: Modifier) {
 
 @Composable
 private fun WinPredictor(match: MatchDetail) {
-    val animated by animateFloatAsState(targetValue = 0.61f, label = "winPredictor")
+    val target = match.target.toIntOrNull()
+    val battingRuns = (if (match.battingTeamIsLeft == true) match.leftScore else match.rightScore)
+        .substringBefore('/').toIntOrNull()
+    val battingChance = if (target != null && target > 0 && battingRuns != null) {
+        (battingRuns.toFloat() / target).coerceIn(0.05f, 0.95f)
+    } else 0.5f
+    val leftChance = if (match.battingTeamIsLeft == true) battingChance else 1f - battingChance
+    val animated by animateFloatAsState(targetValue = leftChance, label = "winPredictor")
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("${match.leftName} 61%", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
+        Text("${match.leftName} ${(leftChance * 100).toInt()}%", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
         Spacer(Modifier.weight(1f))
-        Text("${match.rightName} 39%", color = ElectricBlue, fontSize = 10.sp, fontWeight = FontWeight.Black)
+        Text("${match.rightName} ${((1f - leftChance) * 100).toInt()}%", color = ElectricBlue, fontSize = 10.sp, fontWeight = FontWeight.Black)
     }
     Spacer(Modifier.height(5.dp))
     Row(
@@ -2138,15 +2252,18 @@ private fun WinPredictor(match: MatchDetail) {
 }
 
 @Composable
-private fun FallOfWicketsPremium() {
+private fun FallOfWicketsPremium(match: MatchDetail) {
     SectionPanel("FALL OF WICKETS") {
-        listOf(
-            Triple("1-28", "L. Shaw, 3.2", false),
-            Triple("2-45", "S. Smith, 6.4", false),
-            Triple("3-82", "K. Williamson, 12.1", false),
-            Triple("4-135", "T. Head, 16.2", true)
-        ).forEach { wicket ->
-            PremiumWicketRow(score = wicket.first, detail = wicket.second, latest = wicket.third)
+        if (match.fallOfWickets.isEmpty()) {
+            Text("Wickets will appear here as they fall.", color = SoftText, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
+        } else {
+            match.fallOfWickets.forEachIndexed { index, wicket ->
+                PremiumWicketRow(
+                    score = "${wicket.wickets}-${wicket.runs}",
+                    detail = "${wicket.batter}, ${wicket.over} ov",
+                    latest = index == match.fallOfWickets.lastIndex
+                )
+            }
         }
     }
 }

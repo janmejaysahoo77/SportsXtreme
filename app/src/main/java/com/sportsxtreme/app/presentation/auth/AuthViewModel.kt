@@ -9,6 +9,8 @@ import com.sportsxtreme.app.domain.model.PhoneAuthSession
 import com.sportsxtreme.app.domain.model.User
 import com.sportsxtreme.app.domain.usecase.AuthUseCases
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.tasks.await
 
 class AuthViewModel(
     private val useCases: AuthUseCases
@@ -108,6 +111,13 @@ class AuthViewModel(
     suspend fun signInWithGoogle(idToken: String, existingAccountOnly: Boolean = false): Resource<AuthSession> {
         setLoading()
         val result = useCases.signInWithGoogle(idToken, existingAccountOnly)
+        if (result is Resource.Success) {
+            val access = assertAccountAccess()
+            if (access is Resource.Error) {
+                val denied = Resource.Error<AuthSession>(access.message ?: "This account cannot be used.")
+                return denied.also { updateAuthSession(it) }
+            }
+        }
         return result.also { updateAuthSession(it) }
     }
 
@@ -116,6 +126,12 @@ class AuthViewModel(
         return when (val result = useCases.signInWithEmailAndPassword(email, password)) {
             is Resource.Success -> {
                 val session = result.data ?: return Resource.Error("Login returned an empty account.")
+                val access = assertAccountAccess()
+                if (access is Resource.Error) {
+                    val denied = Resource.Error<User>(access.message ?: "This account cannot be used.")
+                    setError(denied.message ?: "This account cannot be used.")
+                    return denied
+                }
                 completeAuthenticationInBackground(session.user)
             }
             is Resource.Error -> {
@@ -186,7 +202,12 @@ class AuthViewModel(
         return completeAuthenticationInBackground(authSession.user)
     }
 
-    private fun completeAuthenticationInBackground(user: User): Resource<User> {
+    private suspend fun completeAuthenticationInBackground(user: User): Resource<User> {
+        val access = assertAccountAccess()
+        if (access is Resource.Error) {
+            setError(access.message ?: "This account cannot be used.")
+            return Resource.Error(access.message ?: "This account cannot be used.")
+        }
         _state.value = state.value.copy(
             isLoading = false,
             pendingAuthSession = null,
@@ -225,8 +246,28 @@ class AuthViewModel(
         return Resource.Success(user)
     }
 
-    fun restoreCurrentSession(): Resource<User>? {
+    private suspend fun assertAccountAccess(): Resource<Unit> = try {
+        FirebaseFunctions.getInstance()
+            .getHttpsCallable("assertAccountAccess")
+            .call()
+            .await()
+        Resource.Success(Unit)
+    } catch (error: Exception) {
+        FirebaseAuth.getInstance().signOut()
+        _state.value = state.value.copy(
+            isLoading = false,
+            authenticatedUser = null,
+            pendingAuthSession = null,
+            pendingPhoneSession = null,
+            errorMessage = error.localizedMessage ?: "This account cannot be used."
+        )
+        Resource.Error(error.localizedMessage ?: "This account cannot be used.")
+    }
+
+    suspend fun restoreCurrentSession(): Resource<User>? {
         val user = state.value.authenticatedUser ?: useCases.getCurrentUser() ?: return null
+        val access = assertAccountAccess()
+        if (access is Resource.Error) return Resource.Error(access.message ?: "This account cannot be used.")
         if (!user.isEmailVerified && !user.isPhoneVerified) {
             FirebaseAuth.getInstance().signOut()
             _state.value = state.value.copy(authenticatedUser = null, pendingAuthSession = null)
@@ -270,12 +311,34 @@ class AuthViewModel(
         return result.also { updatePhoneSession(it) }
     }
 
+    suspend fun isPhoneNumberRegistered(phoneNumber: String): Resource<Boolean> {
+        return try {
+            val response = FirebaseFunctions.getInstance()
+                .getHttpsCallable("isPhoneNumberRegistered")
+                .call(mapOf("phoneNumber" to phoneNumber))
+                .await()
+            val registered = (response.data as? Map<*, *>)?.get("registered") as? Boolean
+                ?: return Resource.Error("Could not verify this phone number. Try again.")
+            Resource.Success(registered)
+        } catch (error: Exception) {
+            Log.w(TAG, "Phone registration check failed", error)
+            val message = if (error is FirebaseFunctionsException &&
+                error.code == FirebaseFunctionsException.Code.UNAUTHENTICATED
+            ) {
+                "Could not verify this phone number. Please try again."
+            } else {
+                error.localizedMessage ?: "Could not verify this phone number. Please try again."
+            }
+            Resource.Error(message)
+        }
+    }
+
     suspend fun resendPhoneOtp(): Resource<PhoneAuthSession> {
         val currentSession = state.value.pendingPhoneSession
-            if (currentSession == null) {
-                Log.e(TAG, "[OTP_SYSTEM] AuthViewModel.resendPhoneOtp failed: No pendingPhoneSession in state")
-                return Resource.Error("No phone verification session is active.")
-            }
+        if (currentSession == null) {
+            Log.e(TAG, "[OTP_SYSTEM] AuthViewModel.resendPhoneOtp failed: No pendingPhoneSession in state")
+            return Resource.Error("No phone verification session is active.")
+        }
         Log.d(TAG, "[OTP_SYSTEM] AuthViewModel.resendPhoneOtp requested for verificationId: ${currentSession.verificationId}")
         _state.value = state.value.copy(
             isLoading = true,
@@ -289,12 +352,16 @@ class AuthViewModel(
 
     suspend fun verifyPhoneOtp(otpCode: String): Resource<Boolean> {
         val phoneSession = state.value.pendingPhoneSession
-            if (phoneSession == null) {
-                Log.e(TAG, "[OTP_SYSTEM] AuthViewModel.verifyPhoneOtp failed: No pendingPhoneSession in state")
-                return Resource.Error("No phone verification session is active.")
-            }
+        if (phoneSession == null) {
+            Log.e(TAG, "[OTP_SYSTEM] AuthViewModel.verifyPhoneOtp failed: No pendingPhoneSession in state")
+            return Resource.Error("No phone verification session is active.")
+        }
         Log.d(TAG, "[OTP_SYSTEM] AuthViewModel.verifyPhoneOtp for verificationId: '${phoneSession.verificationId}', isAutoVerified: ${phoneSession.isAutoVerified}, code length: ${otpCode.length}")
-        if (phoneSession.isAutoVerified) {
+        if (phoneSession.isAutoVerified ||
+            state.value.phoneVerificationStatus == PhoneVerificationStatus.AutoVerified ||
+            state.value.phoneVerificationStatus == PhoneVerificationStatus.VerificationSuccess ||
+            state.value.authenticatedUser?.isPhoneVerified == true
+        ) {
             Log.i(TAG, "[OTP_SYSTEM] AuthViewModel.verifyPhoneOtp processing auto-verified session")
             return when (val completion = markPhoneVerified(
                 phoneSession.phoneNumber,
@@ -413,6 +480,8 @@ class AuthViewModel(
         status: PhoneVerificationStatus,
         isNewPhoneUser: Boolean = false
     ): Resource<Unit> {
+        val access = assertAccountAccess()
+        if (access is Resource.Error) return access
         val verifiedUser = state.value.pendingAuthSession?.user?.copy(
             mobileNumber = phoneNumber,
             isPhoneVerified = true
@@ -459,6 +528,11 @@ class AuthViewModel(
             errorMessage = null
         )
         return Resource.Success(Unit)
+    }
+
+    fun onAutoVerified(session: PhoneAuthSession) {
+        Log.i(TAG, "[OTP_SYSTEM] AuthViewModel.onAutoVerified received auto-verified session for ${session.phoneNumber}")
+        updatePhoneSession(Resource.Success(session))
     }
 
     private fun updateAuthSession(result: Resource<AuthSession>) {

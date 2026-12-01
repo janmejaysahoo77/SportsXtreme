@@ -25,6 +25,8 @@ import com.google.firebase.auth.FirebaseAuthActionCodeException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.functions.FirebaseFunctions
+import kotlinx.coroutines.tasks.await
 
 class AuthRepositoryImpl(
     context: Context,
@@ -44,6 +46,12 @@ class AuthRepositoryImpl(
         return authDataSource.createEmailAccount(request).fold(
             onSuccess = { session ->
                 Log.i(TAG, "[AUTH] createEmailAccount SUCCESS! User UID: ${session.user.id}, isNewUser: ${session.isNewUser}")
+                try {
+                    FirebaseFunctions.getInstance().getHttpsCallable("assertAccountAccess").call().await()
+                } catch (error: Exception) {
+                    authDataSource.signOut()
+                    return@fold Resource.Error(error.localizedMessage ?: "This account was deleted and cannot be used.")
+                }
                 when (val seedResult = seedFirestoreProfile(session.user, "email signup")) {
                     is Resource.Success -> Resource.Success(session)
                     is Resource.Error -> {
@@ -86,13 +94,8 @@ class AuthRepositoryImpl(
         return authDataSource.signInWithEmailAndPassword(email, password).fold(
             onSuccess = { session ->
                 Log.i(TAG, "[AUTH] signInWithEmailAndPassword SUCCESS! User UID: ${session.user.id}, isEmailVerified: ${session.user.isEmailVerified}")
-                if (!session.user.isEmailVerified) {
-                    Log.w(TAG, "[AUTH] User email is NOT verified. Signing out.")
-                    authDataSource.signOut()
-                    Resource.Error("Please verify your email before logging in.")
-                } else {
-                    Resource.Success(session)
-                }
+                // Email verification is deferred while phone verification is handled in-app.
+                Resource.Success(session)
             },
             onFailure = { error ->
                 Log.e(TAG, "[AUTH] signInWithEmailAndPassword FAILED: ${error.message}", error)
@@ -102,23 +105,21 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun signInWithGoogle(idToken: String, existingAccountOnly: Boolean): Resource<AuthSession> {
-        Log.d(TAG, "[AUTH] signInWithGoogle requested (idToken length: ${idToken.length})")
+        Log.d(TAG, "[AUTH] signInWithGoogle requested (idToken length: ${idToken.length}, existingAccountOnly=$existingAccountOnly)")
         val credential = GoogleAuthProvider.getCredential(idToken, null)
         return authDataSource.signInWithCredential(credential, AuthProvider.GOOGLE).fold(
             onSuccess = { session ->
-                Log.i(TAG, "[AUTH] signInWithGoogle SUCCESS! User UID: ${session.user.id}, email: ${session.user.email}")
+                Log.i(TAG, "[AUTH] signInWithGoogle SUCCESS! User UID: ${session.user.id}, email: ${session.user.email}, isNewUser: ${session.isNewUser}")
                 if (existingAccountOnly && session.isNewUser) {
+                    Log.w(TAG, "[AUTH] Google login rejected: User UID ${session.user.id} is new, but existingAccountOnly=true")
                     authDataSource.deleteCurrentUserAndSignOut()
-                    return@fold Resource.Error("No account found. Please register first.")
+                    return@fold Resource.Error("No account found for this Google account. Please sign up first.")
                 }
-                // LoginScreen completes profile synchronization after Auth succeeds.
-                // Keep Google sign-in limited to the Auth request so it does not
-                // perform a profile write that LoginScreen immediately repeats.
                 Resource.Success(session)
             },
             onFailure = { error ->
                 Log.e(TAG, "[AUTH] signInWithGoogle FAILED: ${error.message}", error)
-                Resource.Error(error.toAuthMessage("Google signup failed"))
+                Resource.Error(error.toAuthMessage("Google sign-in failed"))
             }
         )
     }

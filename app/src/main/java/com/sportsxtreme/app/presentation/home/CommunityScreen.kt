@@ -1686,7 +1686,11 @@ private fun OpportunityCard(
                     onFailure("Sign in to report this listing")
                 } else {
                     val reportId = "${opportunity.id}_$reporterId"
-                    val reportRef = FirebaseFirestore.getInstance().collection("communityPostReports").document(reportId)
+                    val reportRef = FirebaseFirestore.getInstance()
+                        .collection("SportsXtremeAdmin")
+                        .document("admin")
+                        .collection("reports")
+                        .document(reportId)
                     reportRef.get().addOnSuccessListener { existingReport ->
                         if (existingReport.exists()) {
                             onFailure("You have already reported this listing")
@@ -1766,7 +1770,20 @@ private fun ReportListingSheet(
                 label = { Text("Additional details (optional)") },
                 minLines = 3,
                 maxLines = 5,
-                enabled = !isSubmitting
+                enabled = !isSubmitting,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    disabledTextColor = Color.White,
+                    cursorColor = GreenAccent,
+                    focusedBorderColor = GreenAccent,
+                    unfocusedBorderColor = Color(0xFF314656),
+                    focusedLabelColor = GreenAccent,
+                    unfocusedLabelColor = Color(0xFF8295A5),
+                    focusedContainerColor = Color(0xFF101A24),
+                    unfocusedContainerColor = Color(0xFF101A24),
+                    disabledContainerColor = Color(0xFF101A24)
+                )
             )
             errorMessage?.let { Text(it, color = Color(0xFFFF7886), fontSize = 12.sp) }
             Button(

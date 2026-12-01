@@ -56,7 +56,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
 import java.util.Locale
 import com.sportsxtreme.app.R
 import com.sportsxtreme.app.presentation.components.SportsXtremeAppBar
@@ -211,14 +213,8 @@ fun LeaderboardScreen(
                                     .await()
                                     .documents
                             }.associateBy { it.id }
-                        }.getOrDefault(emptyMap())
-                        val existingAccountIds = if (publicProfiles.isNotEmpty() || profileLookupIds.isEmpty()) {
-                            publicProfiles.keys
-                        } else {
-                            // A temporary profile lookup failure should not hide
-                            // otherwise valid leaderboard rows.
-                            linkedAccountIds.toSet()
-                        }
+                        }.getOrNull()
+                        val existingAccountIds = publicProfiles?.keys ?: linkedAccountIds.toSet()
                         if (!effectActive || revision != playerSnapshotRevision) return@launch
                         val missingLinkedAccounts = linkedAccountIds.toSet() - existingAccountIds
                         val records = documents.map { doc ->
@@ -234,7 +230,7 @@ fun LeaderboardScreen(
                             "All-rounder" -> doc.getLong("allRounderPoints") ?: 0L
                             else -> doc.getLong("battingPoints") ?: 0L
                         }
-                        val currentProfileName = publicProfiles[id]?.getString("name")
+                        val currentProfileName = publicProfiles?.get(id)?.getString("name")
                             ?.trim()
                             ?.takeIf(String::isNotBlank)
                         val name = currentProfileName ?: doc.getString("name").orEmpty().ifBlank { playerId }
@@ -271,23 +267,28 @@ fun LeaderboardScreen(
                         return@addSnapshotListener
                     }
                     leaderboardError = null
-                    val documents = snapshot?.documents.orEmpty().filter { doc ->
-                        doc.getString("ballType") == ballKey &&
-                            doc.getString("format") == formatKey &&
-                            doc.getString("tournamentId").orEmpty() == activeTournamentId
-                    }
+                    val documents = snapshot?.documents.orEmpty()
                     val revision = ++teamSnapshotRevision
                     leaderboardScope.launch {
-                        val records = documents.map { doc ->
-                        val id = doc.getString("teamId").orEmpty().ifBlank { doc.id }
-                        val points = doc.getLong("points") ?: 0L
-                        val wins = doc.getLong("wins") ?: 0L
-                        val nrr = doc.getDouble("netRunRate") ?: 0.0
-                        val stats = "M ${doc.getLong("matchesPlayed") ?: 0} • W $wins • L ${doc.getLong("losses") ?: 0} • T ${doc.getLong("ties") ?: 0}"
-                        val logoUrl = listOf("logoUrl", "teamLogoUrl", "photoUrl")
-                            .firstNotNullOfOrNull { key -> doc.getString(key)?.takeIf(String::isNotBlank) }.orEmpty()
-                        Triple(points, wins, ClubRank(0, Trend(TrendType.SAME), doc.getString("shortName").orEmpty().ifBlank { id.take(3) },
-                            doc.getString("name").orEmpty(), points.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), logoUrl, "$stats • NRR ${rate(nrr)}", nrr, id) to id)
+                        val records = documents.groupBy { doc -> doc.getString("teamId").orEmpty().ifBlank { doc.id } }
+                            .map { (id, scopes) ->
+                        val total: (String) -> Long = { field -> scopes.sumOf { it.getLong(field) ?: 0L } }
+                        val points = total("points")
+                        val wins = total("wins")
+                        val runsFor = total("runsFor")
+                        val runsAgainst = total("runsAgainst")
+                        val ballsFaced = total("ballsFaced")
+                        val ballsBowled = total("ballsBowled")
+                        val nrr = (runsFor * 6.0 / ballsFaced.coerceAtLeast(1)) - (runsAgainst * 6.0 / ballsBowled.coerceAtLeast(1))
+                        val stats = "M ${total("matchesPlayed")} • W $wins • L ${total("losses")} • T ${total("ties")}"
+                        val logoUrl = scopes.firstNotNullOfOrNull { doc ->
+                            listOf("logoUrl", "teamLogoUrl", "photoUrl")
+                                .firstNotNullOfOrNull { key -> doc.getString(key)?.takeIf(String::isNotBlank) }
+                        }.orEmpty()
+                        val shortName = scopes.firstNotNullOfOrNull { it.getString("shortName")?.takeIf(String::isNotBlank) }.orEmpty()
+                        val name = scopes.firstNotNullOfOrNull { it.getString("name")?.takeIf(String::isNotBlank) }.orEmpty()
+                        Triple(points, wins, ClubRank(0, Trend(TrendType.SAME), shortName.ifBlank { id.take(3) },
+                            name, points.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), logoUrl, "$stats • NRR ${rate(nrr)}", nrr, id) to id)
                         }.sortedWith(compareByDescending<Triple<Long, Long, Pair<ClubRank, String>>> { it.first }
                             .thenByDescending { it.second }
                             .thenByDescending { if (selectedTournamentId.isNotBlank() && formatKey != "TEST") it.third.first.tieBreakValue else 0.0 }
@@ -424,8 +425,8 @@ fun LeaderboardScreen(
                     )
                 }
 
-                // 4. Filters Row & Dropdown Menus (Only for Player & Teams tabs)
-                if (selectedTab == LeaderboardTab.PLAYER || selectedTab == LeaderboardTab.TEAMS) {
+                // 4. Filters Row & Dropdown Menus (Player tab only)
+                if (selectedTab == LeaderboardTab.PLAYER) {
                     item {
                         Spacer(modifier = Modifier.height(14.dp))
                         FilterSection(
@@ -742,7 +743,7 @@ private fun FilterSection(
     onSelectFormat: (String) -> Unit,
     onSelectTournament: (String) -> Unit
 ) {
-    Column {
+    Box {
         // Pills Row
         Row(
             modifier = Modifier
@@ -785,70 +786,73 @@ private fun FilterSection(
             }
         }
 
-        // Expanded Dropdown Overlay (Image 2)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // Skill Dropdown Box
-            if (showSkill && isSkillDropdownOpen) {
-                DropdownMenuCard(
-                    items = skills.map { skill ->
-                        DropdownItemData(
-                            label = skill,
-                            iconType = when (skill) {
-                                "Batting" -> FilterIconType.PERSON
-                                "Bowling" -> FilterIconType.BALL
-                                else -> FilterIconType.STAR
+        val dropdownOpen = (showSkill && isSkillDropdownOpen) || isTypeDropdownOpen ||
+            isFormatDropdownOpen || (showTournament && isTournamentDropdownOpen)
+        if (dropdownOpen) {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            Popup(
+                alignment = Alignment.TopStart,
+                offset = with(density) { IntOffset(0, 40.dp.roundToPx()) }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (showSkill && isSkillDropdownOpen) {
+                        DropdownMenuCard(
+                            items = skills.map { skill ->
+                                DropdownItemData(
+                                    label = skill,
+                                    iconType = when (skill) {
+                                        "Batting" -> FilterIconType.PERSON
+                                        "Bowling" -> FilterIconType.BALL
+                                        else -> FilterIconType.STAR
+                                    },
+                                    isSelected = skill == selectedSkill
+                                )
                             },
-                            isSelected = skill == selectedSkill
+                            onItemClick = { onSelectSkill(it.label) },
+                            modifier = Modifier.weight(1f)
                         )
-                    },
-                    onItemClick = { onSelectSkill(it.label) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Type Dropdown Box
-            if (isTypeDropdownOpen) {
-                DropdownMenuCard(
-                    items = types.map { type ->
-                        DropdownItemData(
-                            label = type,
-                            iconType = when (type) {
-                                "Leather Ball", "Tennis Ball" -> FilterIconType.BALL
-                                else -> FilterIconType.MORE
+                    }
+                    if (isTypeDropdownOpen) {
+                        DropdownMenuCard(
+                            items = types.map { type ->
+                                DropdownItemData(
+                                    label = type,
+                                    iconType = when (type) {
+                                        "Leather Ball", "Tennis Ball" -> FilterIconType.BALL
+                                        else -> FilterIconType.MORE
+                                    },
+                                    isSelected = type == selectedType
+                                )
                             },
-                            isSelected = type == selectedType
+                            onItemClick = { onSelectType(it.label) },
+                            modifier = Modifier.weight(1f)
                         )
-                    },
-                    onItemClick = { onSelectType(it.label) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Format Dropdown Box
-            if (isFormatDropdownOpen) {
-                DropdownMenuCard(
-                    items = formats.map { format ->
-                        DropdownItemData(
-                            label = format,
-                            iconType = FilterIconType.TROPHY,
-                            isSelected = format == selectedFormat,
+                    }
+                    if (isFormatDropdownOpen) {
+                        DropdownMenuCard(
+                            items = formats.map { format ->
+                                DropdownItemData(
+                                    label = format,
+                                    iconType = FilterIconType.TROPHY,
+                                    isSelected = format == selectedFormat
+                                )
+                            },
+                            onItemClick = { onSelectFormat(it.label) },
+                            modifier = Modifier.weight(1f)
                         )
-                    },
-                    onItemClick = { onSelectFormat(it.label) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            if (showTournament && isTournamentDropdownOpen) {
-                DropdownMenuCard(
-                    items = tournaments.map { DropdownItemData(it, FilterIconType.TROPHY, it == selectedTournament) },
-                    onItemClick = { onSelectTournament(it.label) },
-                    modifier = Modifier.weight(1f)
-                )
+                    }
+                    if (showTournament && isTournamentDropdownOpen) {
+                        DropdownMenuCard(
+                            items = tournaments.map { DropdownItemData(it, FilterIconType.TROPHY, it == selectedTournament) },
+                            onItemClick = { onSelectTournament(it.label) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         }
     }

@@ -221,6 +221,12 @@ class SelectPlayingTeamsActivity : ComponentActivity() {
                 else -> ""
             }
             if (selectedId.isBlank() || selectedName.isBlank()) return@registerForActivityResult
+            val currentSelection = viewModel.uiState.value
+            val otherTeam = if (slot == "A") currentSelection.selectedTeamB else currentSelection.selectedTeamA
+            if (otherTeam?.id == selectedId) {
+                Toast.makeText(this, "Choose a different team for each side", Toast.LENGTH_SHORT).show()
+                return@registerForActivityResult
+            }
             if (slot == "A") {
                 viewModel.setSelectedTeamA(SelectedTeam(selectedId, selectedName))
             } else {
@@ -239,24 +245,27 @@ class SelectPlayingTeamsActivity : ComponentActivity() {
                 tournamentName = tournamentName.takeIf { isTournamentMatchFlow && it.isNotBlank() },
                 onBack = { finish() },
                 onOpenStartMatchPreview = { selectedTeamA, selectedTeamB ->
-                    viewModel.updateMatchTeams(
-                        matchId = matchId,
-                        teamAId = selectedTeamA.id,
-                        teamBId = selectedTeamB.id,
-                        onSuccess = {
-                            startActivity(
-                                Intent(this, StartMatchPreviewActivity::class.java)
-                                    .putExtra(EXTRA_MATCH_ID, matchId)
-                                    .putExtra(EXTRA_TOURNAMENT_ID, tournamentId)
-                                    .putExtra(EXTRA_TOURNAMENT_NAME, tournamentName)
-                                    .putExtra(StartMatchPreviewActivity.EXTRA_SELECTED_STAGE, intent.getStringExtra(EXTRA_SELECTED_STAGE).orEmpty())
-                            )
-                            finish()
-                        },
-                        onError = { errorMsg ->
-                            Toast.makeText(this, errorMsg, Toast.LENGTH_SHORT).show()
-                        }
-                    )
+                    if (selectedTeamA.id == selectedTeamB.id) {
+                        Toast.makeText(this, "Choose a different team for each side", Toast.LENGTH_SHORT).show()
+                    } else {
+                        viewModel.updateMatchTeams(
+                            matchId = matchId,
+                            teamAId = selectedTeamA.id,
+                            teamBId = selectedTeamB.id,
+                            onSuccess = {
+                                startActivity(
+                                    Intent(this, StartMatchPreviewActivity::class.java)
+                                        .putExtra(EXTRA_MATCH_ID, matchId)
+                                        .putExtra(EXTRA_TOURNAMENT_ID, tournamentId)
+                                        .putExtra(EXTRA_TOURNAMENT_NAME, tournamentName)
+                                        .putExtra(StartMatchPreviewActivity.EXTRA_SELECTED_STAGE, intent.getStringExtra(EXTRA_SELECTED_STAGE).orEmpty())
+                                )
+                            },
+                            onError = { errorMsg ->
+                                Toast.makeText(this, errorMsg, Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                    }
                 },
                 onSelectTeamA = {
                     if (isTournamentMatchFlow) openRegisteredTeams(tournamentId, "A", uiState.selectedTeamA, uiState.selectedTeamB, teamPickerLauncher)
@@ -297,6 +306,7 @@ class SelectPlayingTeamsActivity : ComponentActivity() {
         launcher.launch(Intent(this, RegisteredTeamsOfATournament::class.java)
             .putExtra(EXTRA_TOURNAMENT_ID, tournamentId)
             .putExtra(EXTRA_TEAM_SLOT, slot)
+            .putExtra(EXTRA_OTHER_TEAM_ID, if (slot == "A") teamB?.id else teamA?.id)
             .putExtra(EXTRA_TEAM_A_ID, teamA?.id)
             .putExtra(EXTRA_TEAM_A_NAME, teamA?.name)
             .putExtra(EXTRA_TEAM_B_ID, teamB?.id)
@@ -306,6 +316,7 @@ class SelectPlayingTeamsActivity : ComponentActivity() {
     companion object {
         const val EXTRA_MATCH_ID = "match_id"
         const val EXTRA_TEAM_SLOT = "team_slot"
+        const val EXTRA_OTHER_TEAM_ID = "other_team_id"
         const val EXTRA_SELECTED_TEAM_ID = "selected_team_id"
         const val EXTRA_SELECTED_TEAM_NAME = "selected_team_name"
         const val EXTRA_TEAM_A_ID = "team_a_id"
@@ -365,7 +376,7 @@ private fun SelectPlayingTeamsScreen(
     val displayedTeamB = claimedTeamB ?: teamB
     val onTeamAClick: () -> Unit = if (claimedTeamA == null) onSelectTeamA else ({})
     val onTeamBClick: () -> Unit = if (claimedTeamB == null) onSelectTeamB else ({})
-    val bothTeamsSelected = displayedTeamA != null && displayedTeamB != null
+    val bothTeamsSelected = displayedTeamA != null && displayedTeamB != null && displayedTeamA.id != displayedTeamB.id
     var showStartMatchFade by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(displayedTeamA?.id, displayedTeamB?.id) {

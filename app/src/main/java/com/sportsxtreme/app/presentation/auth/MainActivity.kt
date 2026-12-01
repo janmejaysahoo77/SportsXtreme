@@ -157,6 +157,7 @@ class MainActivity : ComponentActivity() {
     private var homeLocationLabel by mutableStateOf("Finding your location…")
     private var returnToHomeAfterAuthCancel = false
     private var currentScreen by mutableStateOf(Screen.Splash)
+    private var splashHandoffStarted = false
     private var pendingSharedFeedPostId: String? = null
     private var pendingSharedTeamId: String? = null
     private val locationPermissionLauncher = registerForActivityResult(
@@ -167,7 +168,7 @@ class MainActivity : ComponentActivity() {
         if (granted) {
             checkLocationSettingsAndUpdate()
         } else if (currentScreen == Screen.Home) {
-            publishHomeLocationLabel("Location unavailable")
+            publishHomeLocationLabel("Local Stadium")
         }
     }
     private val locationSettingsLauncher = registerForActivityResult(
@@ -177,7 +178,7 @@ class MainActivity : ComponentActivity() {
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             updateCurrentUserLocation()
         } else if (currentScreen == Screen.Home) {
-            publishHomeLocationLabel("Location unavailable")
+            publishHomeLocationLabel("Local Stadium")
         }
     }
 
@@ -255,14 +256,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showSplashDirectly() {
+        // Start public matches loading while the splash is visible so guest
+        // users already have the Firestore request in flight when Home opens.
+        liveMatchViewModel
+        splashHandoffStarted = false
         currentScreen = Screen.Splash
         setContentView(R.layout.activity_splash)
         val splash = findViewById<SportsSplashView>(R.id.sportsSplashView)
-        splash?.postDelayed({
-            if (currentScreen == Screen.Splash) {
-                routeAfterSplash()
-            }
-        }, 2800L)
+        splash?.onAnimationFinished = { routeAfterSplashOnce() }
     }
 
     private fun initComposeContent() {
@@ -426,9 +427,7 @@ class MainActivity : ComponentActivity() {
                 factory = { context ->
                     homeScreenView = null
                     SportsSplashView(context).apply {
-                        postDelayed({
-                            routeAfterSplash()
-                        }, 2800L)
+                        onAnimationFinished = { routeAfterSplashOnce() }
                     }
                 }
             )
@@ -529,10 +528,12 @@ class MainActivity : ComponentActivity() {
                 showPhoneAuthScreen(forSignupCompletion = true)
                 return
             }
-            when (authViewModel.restoreCurrentSession()) {
-                is Resource.Success -> showHomeScreen()
-                is Resource.Error -> showLoginScreen()
-                is Resource.Loading, null -> showMainScreen()
+            locationScope.launch {
+                when (authViewModel.restoreCurrentSession()) {
+                    is Resource.Success -> showHomeScreen()
+                    is Resource.Error -> showLoginScreen()
+                    is Resource.Loading, null -> showMainScreen()
+                }
             }
         } else if (GuestExperiencePreferences.selectedSport(this) != null) {
             showHomeScreen()
@@ -541,6 +542,12 @@ class MainActivity : ComponentActivity() {
         } else {
             showMainScreen()
         }
+    }
+
+    private fun routeAfterSplashOnce() {
+        if (currentScreen != Screen.Splash || splashHandoffStarted) return
+        splashHandoffStarted = true
+        routeAfterSplash()
     }
 
     private fun returnFromAuthFlow() {
@@ -872,11 +879,11 @@ class MainActivity : ComponentActivity() {
                         )
                     }.onFailure {
                         locationSettingsCheckInProgress = false
-                        publishHomeLocationLabel("Location unavailable")
+                        publishHomeLocationLabel("Local Stadium")
                     }
                 } else {
                     locationSettingsCheckInProgress = false
-                    publishHomeLocationLabel("Location unavailable")
+                    publishHomeLocationLabel("Local Stadium")
                 }
             }
     }
@@ -886,12 +893,12 @@ class MainActivity : ComponentActivity() {
             publishHomeLocationLabel("Finding your location…")
             val location = findCurrentLocation()
             if (location == null) {
-                publishHomeLocationLabel("Location unavailable")
+                publishHomeLocationLabel("Local Stadium")
                 return@launch
             }
             val locationLabel = formatLocation(location)
             if (locationLabel.isBlank()) {
-                publishHomeLocationLabel("Location unavailable")
+                publishHomeLocationLabel("Local Stadium")
                 return@launch
             }
             publishHomeLocationLabel(locationLabel)
