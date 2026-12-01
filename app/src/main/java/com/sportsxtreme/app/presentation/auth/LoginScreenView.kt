@@ -390,7 +390,7 @@ class LoginScreenView @JvmOverloads constructor(
     }
 
     private fun googleServerClientId(context: Context): String? {
-        return context.getString(R.string.default_web_client_id).takeIf { it.isNotBlank() }
+        return runCatching { context.getString(R.string.default_web_client_id) }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     private fun socialButton(context: Context, label: String, iconRes: Int?): LinearLayout {

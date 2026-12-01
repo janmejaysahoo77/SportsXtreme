@@ -424,7 +424,7 @@ class SignupScreenView @JvmOverloads constructor(
     }
 
     private fun googleServerClientId(context: Context): String? {
-        return context.getString(R.string.default_web_client_id).takeIf { it.isNotBlank() }
+        return runCatching { context.getString(R.string.default_web_client_id) }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     private fun setLoading(loading: Boolean, googleLoading: Boolean = false) {

@@ -155,7 +155,9 @@ class HomeScreenView @JvmOverloads constructor(
         ADD_TOURNAMENT,
         START_MATCH,
         CREATE_TEAM,
-        MY_CRICKET
+        MY_CRICKET,
+        SHARE_APP,
+        RATE_US
     }
 
     private val primary = Color.rgb(193, 255, 0)
@@ -661,8 +663,8 @@ class HomeScreenView @JvmOverloads constructor(
                         DrawerItem("My Cricket", DrawerIconView.Icon.STADIUM, action = DrawerAction.MY_CRICKET),
                         DrawerItem("SportsXtreme Awards", DrawerIconView.Icon.TROPHY, webPath = "/awards"),
                         DrawerItem("Contact", DrawerIconView.Icon.HELP, webPath = "/contact"),
-                        DrawerItem("Share the app", DrawerIconView.Icon.SHARE),
-                        DrawerItem("Rate us", DrawerIconView.Icon.STAR),
+                        DrawerItem("Share the app", DrawerIconView.Icon.SHARE, action = DrawerAction.SHARE_APP),
+                        DrawerItem("Rate us", DrawerIconView.Icon.STAR, action = DrawerAction.RATE_US),
                         DrawerItem("More", DrawerIconView.Icon.MORE, isExpandable = true)
                     )
 
@@ -794,6 +796,8 @@ class HomeScreenView @JvmOverloads constructor(
                             context.startActivity(Intent(context, CreateTeamActivity::class.java))
                         }
                         DrawerAction.MY_CRICKET -> showTab(1)
+                        DrawerAction.SHARE_APP -> shareApp(context)
+                        DrawerAction.RATE_US -> rateApp(context)
                     }
                 }
             }
@@ -898,6 +902,64 @@ class HomeScreenView @JvmOverloads constructor(
 
     private fun openExternalLink(context: Context, url: String) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+
+    private fun shareApp(context: Context) {
+        val playStoreUrl = "https://play.google.com/store/apps/details?id=com.sportsxtreme.app"
+        val shareMessage = """
+            🏏 Check out SportsXtreme - The Ultimate Cricket Scoring & Tournament App! 🏆
+
+            • Live Match Scores & Ball-by-Ball Updates
+            • Organize & Track Cricket Tournaments & Series
+            • Comprehensive Player Stats & Leaderboards
+            • Real-time Scoring & Match Cards Sharing
+
+            Download SportsXtreme on Google Play:
+            $playStoreUrl
+        """.trimIndent()
+
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Download SportsXtreme App")
+            putExtra(Intent.EXTRA_TEXT, shareMessage)
+        }
+
+        runCatching {
+            val chooserIntent = Intent.createChooser(shareIntent, "Share SportsXtreme via")
+            chooserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(chooserIntent)
+        }.onFailure { error ->
+            Log.e("HomeScreenView", "Failed to share app", error)
+            Toast.makeText(context, "Unable to share app", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun rateApp(context: Context) {
+        val appPackageName = context.packageName
+        val marketUri = Uri.parse("market://details?id=$appPackageName")
+        val marketIntent = Intent(Intent.ACTION_VIEW, marketUri).apply {
+            setPackage("com.android.vending")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        runCatching {
+            context.startActivity(marketIntent)
+        }.onFailure {
+            val fallbackMarketIntent = Intent(Intent.ACTION_VIEW, marketUri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching {
+                context.startActivity(fallbackMarketIntent)
+            }.onFailure {
+                val webUri = Uri.parse("https://play.google.com/store/apps/details?id=$appPackageName")
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, webUri).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                }.onFailure {
+                    Toast.makeText(context, "Unable to open Play Store", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun createShell(context: Context): View {
@@ -2558,7 +2620,7 @@ class HomeScreenView @JvmOverloads constructor(
                 val searchButton = TopIconView(context, TopIconView.Icon.SEARCH).apply {
                     setTint(Color.WHITE)
                 }
-                addView(searchButton, LinearLayout.LayoutParams(dp(21), dp(21)).apply { leftMargin = dp(10) })
+                addView(searchButton, LinearLayout.LayoutParams(dp(22.26f), dp(22.26f)).apply { leftMargin = dp(10) })
                 lateinit var closeSearch: TextView
                 lateinit var notification: View
                 closeSearch = TextView(context).apply {
@@ -4987,6 +5049,7 @@ class HomeScreenView @JvmOverloads constructor(
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+    private fun dp(value: Float): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
     private fun lightenColor(color: Int, amount: Float): Int {
         val safeAmount = amount.coerceIn(0f, 1f)
