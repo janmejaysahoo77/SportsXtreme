@@ -30,8 +30,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,7 +80,7 @@ class LeagueMatchSetupActivity : ComponentActivity() {
     @Inject lateinit var tournamentRepository: TournamentRepository
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val tournamentId = intent.getStringExtra("tournament_id").orEmpty()
@@ -178,63 +180,64 @@ private fun LeagueMatchSetupScreen(
         SetupStage("Final", if (selectedStage == "Final") "SELECTED" else "AVAILABLE ROUND", SetupGlyph.TROPHY, R.drawable.finalicon, true)
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(SetupBg)
-            .drawBehind {
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(SetupAccent.copy(alpha = 0.15f), Color.Transparent),
-                        center = Offset(size.width / 2f, -50f),
-                        radius = size.height * 0.6f
-                    )
-                )
-            }
-    ) {
-        SetupTopBar(onBack)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            Text(
-                "Select the tournament round to begin scoring.",
-                color = SetupMuted,
-                fontSize = 13.sp,
-                lineHeight = 17.sp,
-                fontWeight = FontWeight.Medium
+    Box(modifier = Modifier.fillMaxSize().background(SetupBg).drawBehind {
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(SetupAccent.copy(alpha = 0.15f), Color.Transparent),
+                center = Offset(size.width / 2f, -50f),
+                radius = size.height * 0.6f
             )
-            SetupTournamentCard(tournament, fallbackTournamentName)
-            SetupSectionTitle("TOURNAMENT PROGRESSION")
-            SetupProgressionCard(selectedStage)
-            SetupSectionTitle("SELECT STAGE")
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                stages.forEach { stage ->
-                    StageSelectCard(
-                        stage = stage,
-                        selected = selectedStage == stage.title,
-                        onClick = { onStageSelected(stage.title) }
-                    )
+        )
+    }) {
+        Column(Modifier.fillMaxSize()) {
+            SetupTopBar(onBack)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 10.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                Text(
+                    "Select the tournament round to begin scoring.",
+                    color = SetupMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                SetupTournamentCard(tournament, fallbackTournamentName)
+                SetupSectionTitle("TOURNAMENT PROGRESSION")
+                SetupProgressionCard(selectedStage)
+                SetupSectionTitle("SELECT STAGE")
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    stages.forEach { stage ->
+                        StageSelectCard(
+                            stage = stage,
+                            selected = selectedStage == stage.title,
+                            onClick = { onStageSelected(stage.title) }
+                        )
+                    }
                 }
+                if (isSavingStage) {
+                    Text("Saving selected stage…", color = SetupAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                stageSaveError?.let { Text(it, color = Color(0xFFFF8B8B), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                SetupInfoCard()
+                Spacer(Modifier.height(112.dp))
             }
-            if (isSavingStage) {
-                Text("Saving selected stage…", color = SetupAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-            stageSaveError?.let { Text(it, color = Color(0xFFFF8B8B), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-            SetupInfoCard()
-            Spacer(Modifier.height(72.dp))
         }
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 8.dp, vertical = 18.dp),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        SetupContinueButton(onContinue, enabled = !isSavingStage && stageSaveError == null)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 18.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            SetupContinueButton(onContinue, enabled = !isSavingStage && stageSaveError == null)
+        }
     }
 }
 
@@ -243,8 +246,9 @@ private fun SetupTopBar(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
             .background(SetupPanel)
+            .statusBarsPadding()
+            .height(56.dp)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

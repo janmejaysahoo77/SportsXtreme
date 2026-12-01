@@ -55,7 +55,7 @@ class AddPlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val teamName = intent.getStringExtra(ManagePlayersInsideTeamActivity.EXTRA_TEAM_NAME).orEmpty().ifBlank { "Balia Gang" }
@@ -176,7 +176,7 @@ private fun AddPlayerScreen(
 
 @Composable
 private fun TopBar(teamName: String, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(72.dp).background(Color(0xCC08111C)).border(.5.dp, Color(0xFF17263A)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(Color(0xCC08111C)).border(.5.dp, Color(0xFF17263A)).statusBarsPadding().height(72.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(SurfaceRaised).border(1.dp, StrokeColor, RoundedCornerShape(12.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) { BackIcon(Modifier.size(20.dp), Primary) }
         Column(Modifier.padding(start = 13.dp).weight(1f)) {
             Text("ADD PLAYERS", color = Primary, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
@@ -260,7 +260,7 @@ private fun InfoCard(modifier: Modifier) {
 
 @Composable
 private fun ContinueButton(onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().background(Color(0xF2070E18)).border(.5.dp, Color(0xFF17263A)).padding(horizontal = 20.dp, vertical = 14.dp)) {
+    Box(Modifier.fillMaxWidth().background(Color(0xF2070E18)).border(.5.dp, Color(0xFF17263A)).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
         Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(15.dp)).background(Accent).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Text("CONTINUE", color = Color(0xFF10170B), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp) }
     }
 }

@@ -253,6 +253,13 @@ class AuthViewModel(
             .await()
         Resource.Success(Unit)
     } catch (error: Exception) {
+        val functionsError = error as? FirebaseFunctionsException
+        Log.e(
+            TAG,
+            "[AUTH] assertAccountAccess failed; code=${functionsError?.code}, " +
+                "details=${functionsError?.details}, message=${error.localizedMessage}",
+            error
+        )
         FirebaseAuth.getInstance().signOut()
         _state.value = state.value.copy(
             isLoading = false,

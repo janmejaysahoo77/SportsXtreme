@@ -1539,8 +1539,7 @@ class HomeScreenView @JvmOverloads constructor(
                             val tabButtons = listOf(hostTabButton, yourTournamentTabButton, quickScoringTabButton)
                             val outgoing = tabContents[selectedHostTab]
                             val incoming = tabContents[targetTab]
-                            val slideDistance = width.toFloat().takeIf { it > 0f }
-                                ?: resources.displayMetrics.widthPixels.toFloat()
+                            val slideDistance = width.toFloat()
                             val moveForward = targetTab > selectedHostTab
 
                             selectedHostTab = targetTab
@@ -3040,10 +3039,12 @@ class HomeScreenView @JvmOverloads constructor(
         }
         private val autoAdvanceHandler = Handler(Looper.getMainLooper())
         private val dotViews = mutableListOf<View>()
+        private val bannerCards = mutableListOf<View>()
         private var bannerListener: ListenerRegistration? = null
         private var bannerCount = 0
         private var currentBannerIndex = 0
         private var pageStridePx = 0
+        private var bannerCardWidth = 0
         private lateinit var bannerScroller: HorizontalScrollView
         private val bannerSkeleton = FrameLayout(context).apply {
             background = GradientDrawable().apply {
@@ -3137,9 +3138,8 @@ class HomeScreenView @JvmOverloads constructor(
                             imageValue?.let { Triple(document.id, it, targetUrl) }
                         }
                     bannerStrip.removeAllViews()
-                    val screenWidth = context.resources.displayMetrics.widthPixels
-                    val availableWidth = (screenWidth - dp(28)).coerceAtLeast(dp(280))
-                    val cardWidth = availableWidth
+                    val cardWidth = width.coerceAtLeast(dp(1))
+                    bannerCardWidth = cardWidth
                     val cardHeight = cardWidth * 9 / 16
                     pageStridePx = cardWidth + dp(10)
                     bannerCount = banners.size
@@ -3147,6 +3147,7 @@ class HomeScreenView @JvmOverloads constructor(
                     autoAdvanceHandler.removeCallbacks(autoAdvance)
                     bannerDots.removeAllViews()
                     dotViews.clear()
+                    bannerCards.clear()
                     banners.forEachIndexed { index, (bannerId, imageValue, targetUrl) ->
                         val card = FrameLayout(context).apply {
                             background = GradientDrawable().apply {
@@ -3189,6 +3190,7 @@ class HomeScreenView @JvmOverloads constructor(
                                 }
                             }
                         }
+                        bannerCards += card
                         bannerStrip.addView(card, LayoutParams(cardWidth, cardHeight).apply {
                             if (index > 0) leftMargin = dp(10)
                         })
@@ -3219,6 +3221,25 @@ class HomeScreenView @JvmOverloads constructor(
                     bannerDots.visibility = if (banners.size > 1) VISIBLE else GONE
                     visibility = if (banners.isEmpty()) GONE else VISIBLE
                 }
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            if (w <= 0 || w == bannerCardWidth) return
+
+            bannerCardWidth = w
+            pageStridePx = bannerCardWidth + dp(10)
+            val cardHeight = bannerCardWidth * 9 / 16
+            bannerCards.forEach { card ->
+                (card.layoutParams as? LayoutParams)?.let { params ->
+                    params.width = bannerCardWidth
+                    params.height = cardHeight
+                    card.layoutParams = params
+                }
+            }
+            if (bannerCount > 0) {
+                bannerScroller.scrollTo(currentBannerIndex * pageStridePx, 0)
+            }
         }
 
         private fun setSelectedBanner(index: Int) {

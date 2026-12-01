@@ -405,9 +405,7 @@ private fun TeamProfileScreen(
             teamBRegistration?.remove()
         }
     }
-    val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
-    val minPagerHeight = (screenHeight - 114.dp).coerceAtLeast(400.dp)
-    Box(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(Color(0xFF070D12)).drawBehind {
             drawRect(
                 Brush.radialGradient(
@@ -418,6 +416,7 @@ private fun TeamProfileScreen(
             )
         }
     ) {
+      val minPagerHeight = (maxHeight - 114.dp).coerceAtLeast(0.dp)
       Column(Modifier.fillMaxSize()) {
         TopBar(
             onBack = onBack,

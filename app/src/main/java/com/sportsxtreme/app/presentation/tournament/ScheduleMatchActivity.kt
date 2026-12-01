@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -101,7 +103,7 @@ class ScheduleMatchActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
 
@@ -433,7 +435,7 @@ private fun ScheduleMatchScreen(
             drawRect(Brush.radialGradient(listOf(Color(0x20C7FF1A), Color(0x0CC7FF1A), Color.Transparent), center = Offset(size.width * .94f, size.height * .58f), radius = size.width * .72f))
         }
     ) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState())) {
             ScheduleTopBar(onBack, tournament, registeredTeamCount)
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -463,8 +465,7 @@ private fun ScheduleMatchScreen(
 @Composable
 private fun ScheduleTopBar(onBack: () -> Unit, tournament: Tournament?, registeredTeamCount: Int) {
     Box(
-        Modifier.fillMaxWidth().height(205.dp)
-            .background(Color(0xFF0A101C))
+        Modifier.fillMaxWidth().background(Color(0xFF0A101C)).statusBarsPadding().height(205.dp)
             .drawBehind {
                 drawRect(
                     Brush.radialGradient(

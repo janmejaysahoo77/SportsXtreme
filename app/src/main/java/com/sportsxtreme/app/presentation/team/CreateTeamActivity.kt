@@ -76,7 +76,7 @@ class CreateTeamActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.rgb(2, 11, 18)
         window.navigationBarColor = android.graphics.Color.rgb(2, 11, 18)
         setContent {
@@ -198,7 +198,7 @@ class CreateTeamActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(background.copy(.42f), background.copy(.30f), background.copy(.98f)))))
                 Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(brandBlue.copy(.10f), Color.Transparent), radius = 780f)))
             }
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 16.dp)) {
                 Header(onBack)
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (isGuest) GuestAccessCard(

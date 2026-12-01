@@ -28,8 +28,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -70,7 +73,7 @@ class AddPlayerByMobileNumberActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val teamId = intent.getStringExtra(ManagePlayersInsideTeamActivity.EXTRA_TEAM_ID).orEmpty()
@@ -156,11 +159,12 @@ private fun AddPlayerByMobileNumberScreen(isSubmitting: Boolean, onBack: () -> U
                 drawCircle(Color(0x152C7500), radius = size.width * 0.52f, center = Offset(size.width * 0.48f, size.height * 0.44f))
             }
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().imePadding()) {
             MobileTopBar(onBack)
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
             ) {
@@ -210,6 +214,7 @@ private fun AddPlayerByMobileNumberScreen(isSubmitting: Boolean, onBack: () -> U
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MobileBg)
+                    .navigationBarsPadding()
                     .padding(horizontal = 26.dp, vertical = 24.dp)
             ) {
                 Box(
@@ -234,9 +239,10 @@ private fun MobileTopBar(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(102.dp)
             .background(MobilePanel)
-            .padding(start = 27.dp, end = 18.dp, top = 26.dp),
+            .statusBarsPadding()
+            .height(78.dp)
+            .padding(start = 27.dp, end = 18.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         MobileBackArrow(Modifier.size(24.dp).clickable(onClick = onBack), Color.White)
