@@ -260,14 +260,22 @@ class AuthViewModel(
                 "details=${functionsError?.details}, message=${error.localizedMessage}",
             error
         )
-        FirebaseAuth.getInstance().signOut()
-        _state.value = state.value.copy(
-            isLoading = false,
-            authenticatedUser = null,
-            pendingAuthSession = null,
-            pendingPhoneSession = null,
-            errorMessage = error.localizedMessage ?: "This account cannot be used."
-        )
+        // A failed network request says nothing about whether the account is valid.
+        // Keep the locally restored Firebase session so offline launches remain usable.
+        val isTransientNetworkFailure = functionsError?.code == FirebaseFunctionsException.Code.UNAVAILABLE ||
+            functionsError?.code == FirebaseFunctionsException.Code.DEADLINE_EXCEEDED ||
+            functionsError?.code == FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED ||
+            error is java.io.IOException
+        if (!isTransientNetworkFailure) {
+            FirebaseAuth.getInstance().signOut()
+            _state.value = state.value.copy(
+                isLoading = false,
+                authenticatedUser = null,
+                pendingAuthSession = null,
+                pendingPhoneSession = null,
+                errorMessage = error.localizedMessage ?: "This account cannot be used."
+            )
+        }
         Resource.Error(error.localizedMessage ?: "This account cannot be used.")
     }
 

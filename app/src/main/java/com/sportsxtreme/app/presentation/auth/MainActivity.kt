@@ -4,6 +4,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.location.Geocoder
@@ -19,6 +21,7 @@ import android.view.View
 import android.view.ViewTreeObserver
 import android.view.animation.DecelerateInterpolator
 import android.widget.Toast
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.animation.doOnEnd
@@ -528,13 +531,28 @@ class MainActivity : ComponentActivity() {
                 showPhoneAuthScreen(forSignupCompletion = true)
                 return
             }
+            // Hand off to Home as soon as the branded animation ends. Account access
+            // validation can require a slow network round trip, so it must not hold
+            // the splash screen open.
+            showHomeScreen()
+            if (!hasInternetConnection()) {
+                showOfflineNotice()
+                return
+            }
             locationScope.launch {
                 when (authViewModel.restoreCurrentSession()) {
-                    is Resource.Success -> showHomeScreen()
-                    is Resource.Error -> showLoginScreen()
-                    is Resource.Loading, null -> showMainScreen()
+                    is Resource.Success -> Unit
+                    is Resource.Error -> {
+                        if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) {
+                            if (!hasInternetConnection()) showOfflineNotice()
+                        } else showLoginScreen()
+                    }
+                    is Resource.Loading, null -> Unit
                 }
             }
+        } else if (!hasInternetConnection()) {
+            showOfflineNotice()
+            showHomeScreen()
         } else if (GuestExperiencePreferences.selectedSport(this) != null) {
             showHomeScreen()
         } else if (GuestExperiencePreferences.hasCompletedOnboarding(this)) {
@@ -542,6 +560,27 @@ class MainActivity : ComponentActivity() {
         } else {
             showMainScreen()
         }
+    }
+
+    private fun hasInternetConnection(): Boolean {
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun showOfflineNotice() {
+        val message = TextView(this).apply {
+            text = "No Internet Connection.."
+            setTextColor(Color.RED)
+            textSize = 16f
+            setPadding(32, 18, 32, 18)
+        }
+        Toast(this).apply {
+            duration = Toast.LENGTH_LONG
+            view = message
+        }.show()
     }
 
     private fun routeAfterSplashOnce() {

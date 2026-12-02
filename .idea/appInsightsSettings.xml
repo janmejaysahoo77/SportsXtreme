@@ -6,6 +6,14 @@
         <entry key="Firebase Crashlytics">
           <value>
             <InsightsFilterSettings>
+              <option name="connection">
+                <ConnectionSetting>
+                  <option name="appId" value="com.sportsxtreme.app" />
+                  <option name="mobileSdkAppId" value="1:896267230604:android:f45e312b6caabd7eda4aa9" />
+                  <option name="projectId" value="sportsxtreme-95fbb" />
+                  <option name="projectNumber" value="896267230604" />
+                </ConnectionSetting>
+              </option>
               <option name="signal" value="SIGNAL_UNSPECIFIED" />
               <option name="timeIntervalDays" value="THIRTY_DAYS" />
               <option name="visibilityType" value="ALL" />

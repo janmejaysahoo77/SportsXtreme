@@ -37,6 +37,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import android.text.SpannableString
@@ -136,6 +138,17 @@ class HomeScreenView @JvmOverloads constructor(
     private val startInQuickScoringTab: Boolean = false,
     sharedPostId: String? = null
 ) : FrameLayout(context, attrs) {
+
+    private var offlineMessageView: TextView? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    private fun updateOfflineBanner(manager: ConnectivityManager) {
+        val network = manager.activeNetwork
+        val capabilities = network?.let(manager::getNetworkCapabilities)
+        val online = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        offlineMessageView?.visibility = if (online) View.GONE else View.VISIBLE
+    }
 
     enum class TopMode { SPORTS, MEDIA, CART }
 
@@ -484,6 +497,13 @@ class HomeScreenView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        val callback = networkCallback
+        if (callback != null) {
+            val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            runCatching { manager?.unregisterNetworkCallback(callback) }
+            networkCallback = null
+        }
+        offlineMessageView = null
         drawerProfilePhotoListener?.remove()
         drawerProfilePhotoListener = null
         super.onDetachedFromWindow()
@@ -491,6 +511,33 @@ class HomeScreenView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        if (manager != null && networkCallback == null) {
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    post { offlineMessageView?.visibility = View.GONE }
+                }
+
+                override fun onLost(network: android.net.Network) {
+                    post { updateOfflineBanner(manager) }
+                }
+
+                override fun onCapabilitiesChanged(network: android.net.Network, capabilities: NetworkCapabilities) {
+                    post {
+                        val online = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                        offlineMessageView?.visibility = if (online) View.GONE else View.VISIBLE
+                    }
+                }
+            }
+            try {
+                manager.registerDefaultNetworkCallback(callback)
+                networkCallback = callback
+                updateOfflineBanner(manager)
+            } catch (error: Exception) {
+                Log.w("HomeScreenView", "Unable to monitor network connectivity", error)
+            }
+        }
         refreshDrawerProfilePhoto()
     }
 
@@ -1292,6 +1339,22 @@ class HomeScreenView @JvmOverloads constructor(
             orientation = LinearLayout.VERTICAL
 
             addView(topBar(context), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+            val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val activeNetwork = connectivity?.activeNetwork
+            val capabilities = activeNetwork?.let { network -> connectivity?.getNetworkCapabilities(network) }
+            val hasInternet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            val offlineMessage = TextView(context).apply {
+                text = "No Internet Connection"
+                setTextColor(Color.RED)
+                textSize = 15f
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                visibility = if (hasInternet) View.GONE else View.VISIBLE
+            }
+            offlineMessageView = offlineMessage
+            addView(offlineMessage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
             val scroll = HomeScrollView(context).apply {
                 clipToPadding = false
