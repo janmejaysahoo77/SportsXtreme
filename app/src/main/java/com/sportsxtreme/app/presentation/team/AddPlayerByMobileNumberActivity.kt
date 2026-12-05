@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import android.widget.Toast
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -164,7 +165,6 @@ private fun AddPlayerByMobileNumberScreen(isSubmitting: Boolean, onBack: () -> U
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
             ) {
@@ -264,11 +264,11 @@ private fun MobileInputCard(mobileNumber: String, onMobileChange: (String) -> Un
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(263.dp)
+            .heightIn(min = 263.dp)
             .clip(RoundedCornerShape(34.dp))
             .background(MobileCard)
             .border(1.dp, Color(0xFF4D721A), RoundedCornerShape(34.dp))
-            .padding(horizontal = 35.dp, vertical = 35.dp)
+            .padding(horizontal = 24.dp, vertical = 28.dp)
     ) {
         FieldLabel("MOBILE NUMBER")
         Row(

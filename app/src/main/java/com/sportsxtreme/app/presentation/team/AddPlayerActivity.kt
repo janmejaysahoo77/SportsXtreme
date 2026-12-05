@@ -211,7 +211,7 @@ private fun InviteCard(
 
 @Composable
 private fun MethodCard(modifier: Modifier, title: String, subtitle: String, icon: @Composable () -> Unit, onClick: () -> Unit) {
-    Row(modifier.fillMaxWidth().height(86.dp).clip(RoundedCornerShape(16.dp)).background(Surface).border(1.dp, StrokeColor, RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().heightIn(min = 86.dp).clip(RoundedCornerShape(16.dp)).background(Surface).border(1.dp, StrokeColor, RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         MethodIcon(false, icon)
         Column(Modifier.padding(start = 13.dp).weight(1f)) {
             Text(title, color = Primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -251,7 +251,7 @@ private fun ShareButton(
 private fun InfoCard(modifier: Modifier) {
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF0A1725)).border(1.dp, Color(0xFF1E3B58), RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(32.dp).background(Color(0xFF173553), CircleShape), contentAlignment = Alignment.Center) { InfoIcon(Modifier.size(17.dp), Color(0xFF9CCEFF)) }
-        Column(Modifier.padding(start = 11.dp)) {
+        Column(Modifier.padding(start = 11.dp).weight(1f)) {
             Text("Invite your squad", color = Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text("Players can be added via invite link, mobile number, or QR code.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 2.dp))
         }

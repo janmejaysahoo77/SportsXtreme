@@ -11,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.rememberLottieComposition
@@ -62,6 +65,7 @@ class TournamentTeamInviteActivity : ComponentActivity() {
 
         viewModel.loadTeams(uid)
 
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             val uiState by viewModel.uiState.collectAsState()
             val registrationState by viewModel.registrationState.collectAsState()
@@ -102,7 +106,8 @@ class TournamentTeamInviteActivity : ComponentActivity() {
                     
                     Column(
                         Modifier
-                            .fillMaxSize()
+                            .weight(1f)
+                            .navigationBarsPadding()
                             .padding(22.dp)
                     ) {
                         Text(if (isMatchInvite) "JOIN MATCH" else "JOIN TOURNAMENT", color = Color(0xFFC6FF00), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
@@ -116,30 +121,39 @@ class TournamentTeamInviteActivity : ComponentActivity() {
                         )
                         Spacer(Modifier.height(24.dp))
                         
-                        when (val state = uiState) {
-                            is TournamentTeamUiState.Loading -> {
-                                SkeletonList()
-                            }
-                            is TournamentTeamUiState.Error -> {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(state.message, color = Color(0xFFFF6B6B))
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            when (val state = uiState) {
+                                is TournamentTeamUiState.Loading -> {
+                                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                        SkeletonList()
+                                    }
                                 }
-                            }
-                            is TournamentTeamUiState.Success -> {
-                                if (state.teams.isEmpty()) {
-                                    EmptyState(isMatchInvite)
-                                } else {
-                                    LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        items(state.teams, key = { it.teamId }) { team ->
-                                            val isLoadingThis = registrationState is RegistrationState.Loading && (registrationState as RegistrationState.Loading).teamId == team.teamId
-                                            TeamCard(
-                                                team = team,
-                                                isLoading = isLoadingThis,
-                                                onClick = {
-                                                    selectedTeam = team
-                                                    scope.launch { sheetState.show() }
-                                                }
-                                            )
+                                is TournamentTeamUiState.Error -> {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text(state.message, color = Color(0xFFFF6B6B))
+                                    }
+                                }
+                                is TournamentTeamUiState.Success -> {
+                                    if (state.teams.isEmpty()) {
+                                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                            EmptyState(isMatchInvite)
+                                        }
+                                    } else {
+                                        LazyColumn(
+                                            modifier = Modifier.fillMaxSize(),
+                                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                                        ) {
+                                            items(state.teams, key = { it.teamId }) { team ->
+                                                val isLoadingThis = registrationState is RegistrationState.Loading && (registrationState as RegistrationState.Loading).teamId == team.teamId
+                                                TeamCard(
+                                                    team = team,
+                                                    isLoading = isLoadingThis,
+                                                    onClick = {
+                                                        selectedTeam = team
+                                                        scope.launch { sheetState.show() }
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -150,7 +164,7 @@ class TournamentTeamInviteActivity : ComponentActivity() {
                 
                 SnackbarHost(
                     hostState = snackbarHostState,
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                 )
 
                 if (selectedTeam != null && registrationState !is RegistrationState.Success) {
@@ -204,6 +218,7 @@ private fun TopBar(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .statusBarsPadding()
             .height(56.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
