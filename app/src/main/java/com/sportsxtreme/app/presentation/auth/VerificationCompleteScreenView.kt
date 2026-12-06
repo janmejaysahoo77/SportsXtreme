@@ -16,7 +16,7 @@ class VerificationCompleteScreenView @JvmOverloads constructor(
 
     init {
         setBackgroundColor(Color.BLACK)
-        WindowInsetsUtils.applySystemBarsPadding(this, applyBottom = false)
+        WindowInsetsUtils.applySystemBarsPadding(this)
         addView(TextView(context).apply {
             text = "Verification complete"
             gravity = Gravity.CENTER

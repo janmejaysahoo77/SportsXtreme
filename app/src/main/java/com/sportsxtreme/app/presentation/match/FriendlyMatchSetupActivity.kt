@@ -182,7 +182,6 @@ private fun FriendlyMatchSetupScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)

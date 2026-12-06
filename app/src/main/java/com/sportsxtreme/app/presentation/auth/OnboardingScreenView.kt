@@ -123,12 +123,15 @@ class OnboardingScreenView @JvmOverloads constructor(
     private var globalStartTimeMs = startTimeMs
     private var lastFrameMs = startTimeMs
     private var topInset = 0
+    private var bottomInset = 0
 
     init {
         isClickable = true
         contentDescription = "SportsXtreme onboarding screen one"
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-            topInset = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            topInset = systemBars.top
+            bottomInset = systemBars.bottom
             invalidate()
             insets
         }
@@ -400,7 +403,7 @@ class OnboardingScreenView @JvmOverloads constructor(
 
     private fun drawContent(canvas: Canvas, w: Float, h: Float, margin: Float, density: Float) {
         val bottomBarHeight = 118f * density
-        val contentBottom = h - bottomBarHeight
+        val contentBottom = h - bottomBarHeight - bottomInset
         val contentTop = max(180f * density, contentBottom - 374f * density)
 
         val chipPhase = phase(120L, 560L)
@@ -623,7 +626,7 @@ class OnboardingScreenView @JvmOverloads constructor(
         drawLabelValue(canvas, rightCard.left + 12f * density, rightCard.bottom - 29f * density, "HUSTLE RATING", "921", density, phase)
 
         val cardsBottom = gridTop + 104f * density
-        val availableSpace = h - 128f * density - cardsBottom
+        val availableSpace = h - 128f * density - bottomInset - cardsBottom
         val targetSpace = 240f * density
         val dynamicGap = max(0f, (availableSpace - targetSpace) / 4f)
 
@@ -689,7 +692,7 @@ class OnboardingScreenView @JvmOverloads constructor(
         val textHeight = ob3ParagraphLayout!!.height.toFloat()
 
         val targetSpace = 100f * density + bracketHeight + 48f * density + 56f * density + textHeight
-        val availableSpace = h - 128f * density - topInset
+        val availableSpace = h - 128f * density - topInset - bottomInset
         val dynamicGap = max(0f, (availableSpace - targetSpace) / 3f)
 
         val bracketTop = 100f * density + topInset + dynamicGap + (1f - phase) * 22f * density
@@ -951,7 +954,7 @@ class OnboardingScreenView @JvmOverloads constructor(
 
     private fun drawOnboardingFour(canvas: Canvas, w: Float, h: Float, margin: Float, density: Float) {
         val phase = phase(80L, 560L)
-        val contentBottom = h - 126f * density
+        val contentBottom = h - 126f * density - bottomInset
         val tileGap = 10f * density
         val tileWidth = (w - margin * 2f - tileGap) / 2f
         val tileHeight = min(104f * density, tileWidth * 0.78f)
@@ -1262,10 +1265,10 @@ class OnboardingScreenView @JvmOverloads constructor(
         val buttonWidth = if (step == 4) 188f * density else 136f * density
         val scale = (if (buttonPressed) 0.97f else 1f) * (0.92f + phase * 0.08f + sin(time * 1.6f) * 0.012f)
         val buttonOffsetY = (1f - phase) * 18f * density + sin(time * 1.4f) * 2f * density
-        nextButtonRect.set(w - margin - buttonWidth, h - 84f * density + buttonOffsetY, w - margin, h - 26f * density + buttonOffsetY)
+        nextButtonRect.set(w - margin - buttonWidth, h - bottomInset - 84f * density + buttonOffsetY, w - margin, h - bottomInset - 26f * density + buttonOffsetY)
 
         if (step > 1) {
-            drawPreviousButton(canvas, margin, h - 84f * density + buttonOffsetY, density, phase)
+            drawPreviousButton(canvas, margin, h - bottomInset - 84f * density + buttonOffsetY, density, phase)
         } else {
             previousButtonRect.setEmpty()
         }
@@ -1302,7 +1305,7 @@ class OnboardingScreenView @JvmOverloads constructor(
             textPaint.alpha = (180 * phase).toInt()
             val footerText = "Proudly Made In India 🇮🇳"
             val footerWidth = textPaint.measureText(footerText)
-            canvas.drawText(footerText, w / 2f - footerWidth / 2f, h - 110f * density + buttonOffsetY, textPaint)
+            canvas.drawText(footerText, w / 2f - footerWidth / 2f, h - bottomInset - 110f * density + buttonOffsetY, textPaint)
         }
 
         textPaint.alpha = 255

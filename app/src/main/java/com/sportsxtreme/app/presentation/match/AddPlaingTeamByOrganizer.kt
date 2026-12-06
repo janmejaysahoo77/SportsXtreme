@@ -29,8 +29,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,7 +76,7 @@ class AddPlayingTeamByOrganizer : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val teamId = intent.getStringExtra(SelectPlayingTeamsActivity.EXTRA_SELECTED_TEAM_ID).orEmpty()
@@ -246,16 +248,16 @@ private fun ViewDetailsStartMatchScreen(uiState: OrganizerTeamUiState, selectedP
             DetailsTopBar(onBack)
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 11.dp, vertical = 21.dp)
             ) {
                 TeamSummaryCard(details)
                 AvailablePlayersSection(details.members, uiState.isLoadingPlayers, selectedPlayerIds, onTogglePlayer, onAddPlayer = onAddPlayer)
-                Spacer(Modifier.height(100.dp))
             }
+            BottomActions(Modifier.fillMaxWidth().navigationBarsPadding(), onAddPlayer = onAddPlayer, onNext = onNext)
         }
-        BottomActions(Modifier.align(Alignment.BottomCenter), onAddPlayer = onAddPlayer, onNext = onNext)
     }
 }
 
@@ -264,6 +266,7 @@ private fun DetailsTopBar(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .statusBarsPadding()
             .height(55.dp)
             .background(Color(0xFF0A101C))
             .padding(horizontal = 16.dp),

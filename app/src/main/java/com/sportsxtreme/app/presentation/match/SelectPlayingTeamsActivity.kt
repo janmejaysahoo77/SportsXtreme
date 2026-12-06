@@ -41,6 +41,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -450,7 +451,6 @@ private fun SelectPlayingTeamsScreen(
                 )
             }
             MatchPreviewCard(teamA = displayedTeamA, teamB = displayedTeamB, modifier = Modifier.padding(top = 39.dp))
-            Spacer(Modifier.height(100.dp))
         }
     }
 }
@@ -604,7 +604,7 @@ private fun MatchPreviewCard(teamA: SelectedTeam?, teamB: SelectedTeam?, modifie
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(142.dp)
+            .defaultMinSize(minHeight = 142.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(Color(0xFF07101A))
             .border(1.dp, Color(0xFF3E4B2A), RoundedCornerShape(12.dp))
@@ -631,7 +631,9 @@ private fun MatchPreviewCard(teamA: SelectedTeam?, teamB: SelectedTeam?, modifie
             fontSize = 9.sp,
             lineHeight = 12.sp,
             fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

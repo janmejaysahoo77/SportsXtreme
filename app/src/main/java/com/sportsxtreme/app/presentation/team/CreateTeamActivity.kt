@@ -219,7 +219,6 @@ class CreateTeamActivity : ComponentActivity() {
                     TeamTextField("TEAM CAPTAIN / COORDINATOR *", "+91   Enter mobile number", mobile, { if (it.length <= 15) mobile = it }, R.drawable.baseline_local_phone_24, KeyboardType.Phone, error = if (showRequiredErrors && mobile.isBlank()) "Captain / coordinator number is required" else null, isGuest = isGuest, onGuestTap = guestInput)
                     TeamTextField("TEAM CAPTAIN NAME *", "Enter captain name", captain, { captain = it }, R.drawable.baseline_person_outline_24, error = if (showRequiredErrors && captain.isBlank()) "Captain name is required" else null, isGuest = isGuest, onGuestTap = guestInput)
                     CreatorRoleCard()
-                    Spacer(Modifier.height(100.dp))
                 }
                 CreateButton(enabled = !isSaving && (isGuest || (teamName.isNotBlank() && city.isNotBlank() && captain.isNotBlank() && mobile.isNotBlank())), isSaving = isSaving) {
                     if (isGuest) {

@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -40,7 +43,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 class RegisteredTeamsOfATournament : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val tournamentId = intent.getStringExtra(SelectPlayingTeamsActivity.EXTRA_TOURNAMENT_ID).orEmpty()
@@ -114,7 +117,7 @@ private fun RegisteredTeamsScreen(
 ) {
     val bg = Color(0xFF020914)
     val accent = Color(0xFFC6FF00)
-    Column(Modifier.fillMaxSize().background(bg).padding(18.dp)) {
+    Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding().padding(18.dp)) {
         Text("‹   REGISTERED TEAMS", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp,
             modifier = Modifier.clickable(onClick = onBack).padding(vertical = 14.dp))
         Text("Choose one team for this match", color = Color(0xFF91A0AF), fontSize = 12.sp)
@@ -130,7 +133,7 @@ private fun RegisteredTeamsScreen(
                             .clickable { onSelect(team) }.padding(18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(team.name, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(team.name, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (selected?.id == team.id) Text("SELECTED", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
                     }
                 }

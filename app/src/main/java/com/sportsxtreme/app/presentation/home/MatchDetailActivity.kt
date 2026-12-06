@@ -17,6 +17,8 @@ import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.core.view.WindowCompat
+import com.sportsxtreme.app.common.WindowInsetsUtils
 import com.sportsxtreme.app.domain.model.LiveMatch
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.Locale
@@ -34,6 +36,7 @@ class MatchDetailActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(buildContentView())
         observeMatch()
     }
@@ -43,6 +46,7 @@ class MatchDetailActivity : ComponentActivity() {
             setBackgroundColor(Color.rgb(1, 5, 9))
             addView(ScrollView(this@MatchDetailActivity).apply {
                 isVerticalScrollBarEnabled = false
+                WindowInsetsUtils.applySystemBarsPadding(this)
                 addView(LinearLayout(this@MatchDetailActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(14), dp(14), dp(14), dp(24))

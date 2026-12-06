@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -172,7 +173,8 @@ private fun TossScreen(
             TossTopBar(onBack)
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 22.dp)
             ) {
@@ -359,7 +361,7 @@ private fun TossTeamCard(initials: String, name: String, selected: Boolean, colo
 
     Column(
         modifier = modifier
-            .height(140.dp)
+            .defaultMinSize(minHeight = 140.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -405,7 +407,9 @@ private fun TossTeamCard(initials: String, name: String, selected: Boolean, colo
             lineHeight = 17.sp,
             fontWeight = FontWeight.Black,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 14.dp)
+            modifier = Modifier.padding(top = 14.dp),
+            maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
     }
 }

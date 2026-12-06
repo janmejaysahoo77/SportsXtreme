@@ -239,7 +239,7 @@ class OtpVerificationScreenView @JvmOverloads constructor(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(22), dp(16), dp(22), dp(28))
-            WindowInsetsUtils.applySystemBarsPadding(this, applyBottom = false)
+            WindowInsetsUtils.applySystemBarsPadding(this)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT

@@ -385,7 +385,7 @@ private fun SetupProgressionCard(selectedStage: String) {
             .shadow(20.dp, RoundedCornerShape(14.dp), clip = false)
             .clip(RoundedCornerShape(14.dp))
             .background(SetupCard)
-            .padding(horizontal = 26.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -425,7 +425,7 @@ private fun ProgressionConnector() {
     Box(
         modifier = Modifier
             .height(1.dp)
-            .size(width = 25.dp, height = 1.dp)
+            .size(width = 16.dp, height = 1.dp)
             .background(Color(0xFF566A2F))
     )
 }

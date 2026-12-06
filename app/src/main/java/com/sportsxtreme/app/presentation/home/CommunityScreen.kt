@@ -767,7 +767,7 @@ private fun LookingForOpportunityScreen(
         })
     }
 
-    Box(modifier.fillMaxSize().background(Color(0xFF08131D)).navigationBarsPadding()) {
+    Box(modifier.fillMaxSize().background(Color(0xFF08131D)).navigationBarsPadding().imePadding()) {
         Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),

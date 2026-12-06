@@ -64,7 +64,7 @@ class EmailVerificationScreenView @JvmOverloads constructor(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(24), dp(20), dp(24), dp(32))
-            WindowInsetsUtils.applySystemBarsPadding(this, applyBottom = false)
+            WindowInsetsUtils.applySystemBarsPadding(this)
         }
 
         content.addView(title("Verify your email"), fullWidthParams(bottom = dp(18)))

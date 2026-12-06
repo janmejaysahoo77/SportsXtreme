@@ -16,6 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -444,10 +445,20 @@ private fun ScheduleMatchScreen(
                 ScheduleSectionLabel("1", "Select Teams", "Choose two teams for this match")
                 MatchTeams(teamA, teamB, onSelectTeamA, onSelectTeamB)
                 ScheduleSectionLabel("2", "Match Details", "Set the date, time and venue")
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ScheduleDetailTile(Icons.Default.CalendarMonth, "Match Date", date, Color(0xFF25C966), onDateClick, Modifier.weight(1f))
-                    ScheduleDetailTile(Icons.Default.Schedule, "Match Time", time, Color(0xFFFFB800), onTimeClick, Modifier.weight(1f))
-                    ScheduleDetailTile(Icons.Default.LocationOn, "Match Venue", venue.ifBlank { "Add venue" }, Color(0xFFAA5CFF), onVenueClick, Modifier.weight(1f))
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth < 360.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScheduleDetailRow(Icons.Default.CalendarMonth, date, "Match date", onDateClick)
+                            ScheduleDetailRow(Icons.Default.Schedule, time, "Match time", onTimeClick)
+                            ScheduleDetailRow(Icons.Default.LocationOn, venue.ifBlank { "Add venue" }, "Match venue", onVenueClick)
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ScheduleDetailTile(Icons.Default.CalendarMonth, "Match Date", date, Color(0xFF25C966), onDateClick, Modifier.weight(1f))
+                            ScheduleDetailTile(Icons.Default.Schedule, "Match Time", time, Color(0xFFFFB800), onTimeClick, Modifier.weight(1f))
+                            ScheduleDetailTile(Icons.Default.LocationOn, "Match Venue", venue.ifBlank { "Add venue" }, Color(0xFFAA5CFF), onVenueClick, Modifier.weight(1f))
+                        }
+                    }
                 }
                 ScheduleSectionLabel("3", "Match Preview", "Review the match details before scheduling")
                 SchedulePreview(teamA, teamB, date, time, venue, tournament?.requirements?.tournamentFormat.orEmpty())

@@ -328,13 +328,12 @@ private fun FriendlyMatchDetailsScreen(
         }
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f)) {
-                Column(Modifier.fillMaxSize()) {
-                    DetailsTopBar(onBack)
-                    Column(
-                        modifier = Modifier.weight(1f).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
+            Column(modifier = Modifier.weight(1f)) {
+                DetailsTopBar(onBack)
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp)
-                    ) {
+                ) {
                         Column {
                             Text("Set up your match", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                             Text("Choose the venue, date and start time.", color = DetailsMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
@@ -399,15 +398,14 @@ private fun FriendlyMatchDetailsScreen(
                         }
                         DetailsTimeCard(matchTime, openTimePicker)
                         DetailsSnapshot(venue, matchDateEpochMs, matchTime)
-                        Spacer(Modifier.height(82.dp))
-                    }
                 }
-                Box(
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, DetailsBg, DetailsBg)))
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 16.dp)
-                ) {
+            }
+            Box(
+                modifier = Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, DetailsBg, DetailsBg)))
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+            ) {
                     val hasVenue = venue.isNotBlank()
                     Row(
                         modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp))
@@ -435,7 +433,6 @@ private fun FriendlyMatchDetailsScreen(
                             DetailsArrow(Modifier.padding(start = 10.dp).size(20.dp), true, Color(0xFF122004))
                         }
                     }
-                }
             }
         }
         if (showVenueDialog) {

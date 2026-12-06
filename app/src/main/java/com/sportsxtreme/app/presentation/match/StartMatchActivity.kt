@@ -24,6 +24,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -363,9 +364,10 @@ private fun StartMatchScreen(
             StartMatchTopBar(onBack)
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 104.dp),
+                    .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 MatchHeroCard()
@@ -469,7 +471,7 @@ private fun MatchHeroCard() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(210.dp)
+            .defaultMinSize(minHeight = 210.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF203A5B), Color(0xFF101E20), Color(0xFF12190C))))
             .border(1.2.dp, Color(0x553CE9FF), RoundedCornerShape(16.dp))

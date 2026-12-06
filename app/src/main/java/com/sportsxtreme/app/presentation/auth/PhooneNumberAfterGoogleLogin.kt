@@ -34,6 +34,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import com.sportsxtreme.app.R
 import com.sportsxtreme.app.common.Resource
+import com.sportsxtreme.app.common.WindowInsetsUtils
 import com.sportsxtreme.app.data.di.AuthDependencies
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +52,8 @@ class PhooneNumberAfterGoogleLogin : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AuthDependencies.bindPhoneAuthActivity(this)
         otpSmsRetriever = OtpSmsRetriever(this) { message -> AuthDependencies.authViewModel().receiveSmsMessage(message) }
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         window.statusBarColor = ContextCompat.getColor(this, android.R.color.black)
         window.navigationBarColor = ContextCompat.getColor(this, android.R.color.black)
         setContent {
@@ -125,6 +127,7 @@ private class PhooneNumberAfterGoogleLoginView(
             setFillViewport(true)
             clipToPadding = false
         }
+        WindowInsetsUtils.applySystemBarsPadding(scrollView)
 
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
