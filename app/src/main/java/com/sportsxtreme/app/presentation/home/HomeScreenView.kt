@@ -832,7 +832,7 @@ class HomeScreenView @JvmOverloads constructor(
                 setOnClickListener {
                     drawerLayout.closeDrawer(GravityCompat.START)
                     when (action) {
-                        DrawerAction.GO_TO_CLUB -> Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show()
+                        DrawerAction.GO_TO_CLUB -> context.startActivity(Intent(context, ClubLandingActivity::class.java))
                         DrawerAction.ADD_TOURNAMENT -> requireSignIn(context, "Login or sign up to register a tournament or series") {
                             context.startActivity(Intent(context, TournamentRegistrationActivity::class.java))
                         }

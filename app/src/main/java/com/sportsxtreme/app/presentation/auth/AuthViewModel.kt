@@ -340,7 +340,7 @@ class AuthViewModel(
             val message = if (error is FirebaseFunctionsException &&
                 error.code == FirebaseFunctionsException.Code.UNAUTHENTICATED
             ) {
-                "Could not verify this phone number. Please try again."
+                "Firebase App Check rejected this app installation. For a debug build, register its App Check debug token in Firebase Console. For a release build, check the Play Integrity setup for this Android app."
             } else {
                 error.localizedMessage ?: "Could not verify this phone number. Please try again."
             }
