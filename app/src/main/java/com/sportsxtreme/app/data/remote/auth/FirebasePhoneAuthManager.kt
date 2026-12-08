@@ -245,8 +245,17 @@ class FirebasePhoneAuthManager(
                 onResult(Result.success(isNew))
             }.addOnFailureListener { exception ->
                 if (exception is FirebaseAuthUserCollisionException) {
-                    Log.w(TAG, "[OTP_SYSTEM] Phone number is already linked to another account; refusing to switch accounts during linking.")
-                    onResult(Result.failure(mapFirebasePhoneException(exception)))
+                    Log.i(TAG, "[OTP_SYSTEM] Phone number belongs to an existing account; signing into that account to preserve its UID.")
+                    firebaseAuth.signInWithCredential(credential)
+                        .addOnSuccessListener { taskResult ->
+                            val isNew = taskResult.additionalUserInfo?.isNewUser == true
+                            Log.i(TAG, "[OTP_SYSTEM] Existing phone account sign-in SUCCESS! isNewUser=$isNew, UID=${firebaseAuth.currentUser?.uid}")
+                            onResult(Result.success(isNew))
+                        }
+                        .addOnFailureListener { signInError ->
+                            Log.e(TAG, "[OTP_SYSTEM] Existing phone account sign-in FAILED: ${signInError.message}", signInError)
+                            onResult(Result.failure(mapFirebasePhoneException(signInError)))
+                        }
                 } else {
                     Log.e(TAG, "[OTP_SYSTEM] Phone credential link FAILED: ${exception.message}", exception)
                     onResult(Result.failure(mapFirebasePhoneException(exception)))

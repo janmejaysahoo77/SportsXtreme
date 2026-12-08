@@ -177,7 +177,7 @@ class ProfileActivity : ComponentActivity() {
                     FirebaseAuth.getInstance().signOut()
                     startActivity(
                         Intent(this, MainActivity::class.java)
-                            .putExtra(MainActivity.EXTRA_FORCE_LOGIN, true)
+                            .putExtra(MainActivity.EXTRA_REQUIRE_PHONE_AUTH, true)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                     )
                     finish()
@@ -249,7 +249,7 @@ private fun ProfileScreen(
                 FirebaseAuth.getInstance().signOut()
                 context.startActivity(
                     Intent(context, MainActivity::class.java)
-                        .putExtra(MainActivity.EXTRA_FORCE_LOGIN, true)
+                        .putExtra(MainActivity.EXTRA_REQUIRE_PHONE_AUTH, true)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 )
             } catch (error: Exception) {
@@ -538,7 +538,7 @@ private fun ProfileScreen(
                         onSignup = {
                             context.startActivity(
                                 Intent(context, MainActivity::class.java)
-                                    .putExtra(MainActivity.EXTRA_FORCE_SIGNUP, true)
+                                    .putExtra(MainActivity.EXTRA_REQUIRE_PHONE_AUTH, true)
                             )
                         },
                         modifier = Modifier.padding(horizontal = 24.dp)
@@ -786,7 +786,7 @@ private fun ProfileScreen(
                                     FirebaseAuth.getInstance().signOut()
                                     context.startActivity(
                                         Intent(context, MainActivity::class.java)
-                                            .putExtra(MainActivity.EXTRA_FORCE_LOGIN, true)
+                                            .putExtra(MainActivity.EXTRA_REQUIRE_PHONE_AUTH, true)
                                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                                     )
                                 },

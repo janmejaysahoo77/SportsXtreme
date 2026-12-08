@@ -69,7 +69,11 @@ class AuthDataSource(
             name = firebaseUser.displayName.orEmpty(),
             mobileNumber = firebaseUser.phoneNumber.orEmpty(),
             email = firebaseUser.email.orEmpty(),
-            authProvider = AuthProvider.EMAIL_PASSWORD,
+            authProvider = when {
+                firebaseUser.providerData.any { it.providerId == "google.com" } -> AuthProvider.GOOGLE
+                firebaseUser.providerData.any { it.providerId == "password" } -> AuthProvider.EMAIL_PASSWORD
+                else -> AuthProvider.PHONE
+            },
             isEmailVerified = firebaseUser.isEmailVerified,
             isPhoneVerified = !firebaseUser.phoneNumber.isNullOrBlank()
         )

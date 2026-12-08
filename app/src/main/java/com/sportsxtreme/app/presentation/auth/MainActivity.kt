@@ -79,7 +79,6 @@ import com.google.android.gms.location.Priority
 import com.sportsxtreme.app.R
 import com.sportsxtreme.app.common.Resource
 import com.sportsxtreme.app.data.di.AuthDependencies
-import com.sportsxtreme.app.presentation.phoneAuth.PhoneAuth
 import com.sportsxtreme.app.presentation.home.HomeScreenView
 import com.sportsxtreme.app.presentation.profile.ProfileActivity
 import com.sportsxtreme.app.presentation.home.LiveMatchViewModel
@@ -108,12 +107,6 @@ class MainActivity : ComponentActivity() {
     private enum class Screen {
         Splash,
         Onboarding,
-        Signup,
-        Login,
-        EmailVerification,
-        VerificationComplete,
-        PhoneAuth,
-        OtpVerification,
         SportSelection,
         Home,
         Members
@@ -121,14 +114,6 @@ class MainActivity : ComponentActivity() {
 
     private var isComposeInitialized = false
     private var homeScreenView: HomeScreenView? = null
-    private var emailVerificationScreenView: EmailVerificationScreenView? = null
-    private var pendingOtpContact = ""
-    private var otpSmsRetriever: OtpSmsRetriever? = null
-    private var pendingPhoneSignupNumber: String? = null
-    private var emailSignupVerificationPending = false
-    private var pendingSignupEmail = ""
-    private var pendingSignupPassword = ""
-    private var signupPhoneVerificationPending = false
     private var openMyCricketTeamsAfterInvite by mutableStateOf(false)
     private var openHostQuickScoringAfterReturn by mutableStateOf(false)
     private var teamWelcomeName by mutableStateOf<String?>(null)
@@ -197,7 +182,6 @@ class MainActivity : ComponentActivity() {
         }
 
         super.onCreate(savedInstanceState)
-        otpSmsRetriever = OtpSmsRetriever(this) { message -> authViewModel.receiveSmsMessage(message) }
         extractProfileUserId(intent)?.let { userId ->
             openProfileFromLink(userId)
             finish()
@@ -206,9 +190,7 @@ class MainActivity : ComponentActivity() {
         receiveIncomingInviteToken(intent)
         pendingSharedFeedPostId = extractSharedFeedPostId(intent)
         pendingSharedTeamId = extractSharedTeamId(intent)
-        val hasIncomingAuthLink = handleIncomingAuthLink(intent)
-        val forceLogin = intent.getBooleanExtra(EXTRA_FORCE_LOGIN, false)
-        val forceSignup = intent.getBooleanExtra(EXTRA_FORCE_SIGNUP, false)
+        val forcePhoneAuth = intent.getBooleanExtra(EXTRA_REQUIRE_PHONE_AUTH, false)
         val startSportSelection = intent.getStringExtra(EXTRA_START_DESTINATION) == DESTINATION_SPORT_SELECTION
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -221,20 +203,6 @@ class MainActivity : ComponentActivity() {
                     Screen.Home -> {
                         if (homeScreenView?.handleBackPressed() != true) finish()
                     }
-                    Screen.PhoneAuth -> {
-                        val firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
-                        if (signupPhoneVerificationPending && firebaseUser != null && firebaseUser.phoneNumber.isNullOrBlank()) {
-                            // A signed-in account without a linked phone must stay in the
-                            // verification flow; backing out must not expose guest routes.
-                        } else {
-                            returnFromAuthFlow()
-                        }
-                    }
-                    Screen.Signup,
-                    Screen.Login,
-                    Screen.EmailVerification,
-                    Screen.VerificationComplete,
-                    Screen.OtpVerification,
                     Screen.SportSelection,
                     Screen.Members -> returnFromAuthFlow()
 
@@ -244,17 +212,12 @@ class MainActivity : ComponentActivity() {
             }
         })
 
-        if (forceSignup) {
-            currentScreen = Screen.Signup
+        if (forcePhoneAuth) {
+            currentScreen = Screen.Onboarding
             initComposeContent()
-        } else if (forceLogin) {
-            currentScreen = Screen.Login
-            initComposeContent()
+            showPhoneAuthScreen()
         } else if (startSportSelection) {
             currentScreen = Screen.SportSelection
-            initComposeContent()
-        } else if (hasIncomingAuthLink) {
-            currentScreen = Screen.Login
             initComposeContent()
         } else {
             showSplashDirectly()
@@ -445,50 +408,6 @@ class MainActivity : ComponentActivity() {
                 }
             )
 
-            Screen.Signup -> AndroidView(
-                factory = { context ->
-                    homeScreenView = null
-                    SignupScreenView(
-                        context,
-                        verifiedPhoneNumber = pendingPhoneSignupNumber,
-                        initialEmail = pendingSignupEmail,
-                        initialPassword = pendingSignupPassword
-                    )
-                }
-            )
-
-            Screen.Login -> AndroidView(
-                factory = { context ->
-                    homeScreenView = null
-                    LoginScreenView(context)
-                }
-            )
-
-            Screen.EmailVerification -> AndroidView(
-                factory = { context ->
-                    homeScreenView = null
-                    EmailVerificationScreenView(context).also {
-                        emailVerificationScreenView = it
-                    }
-                }
-            )
-
-            Screen.VerificationComplete -> AndroidView(
-                factory = { context ->
-                    homeScreenView = null
-                    VerificationCompleteScreenView(context)
-                }
-            )
-
-            Screen.PhoneAuth -> PhoneAuth()
-
-            Screen.OtpVerification -> AndroidView(
-                factory = { context ->
-                    homeScreenView = null
-                    OtpVerificationScreenView(context, pendingOtpContact)
-                }
-            )
-
             Screen.SportSelection -> AndroidView(
                 factory = { context ->
                     homeScreenView = null
@@ -536,7 +455,7 @@ class MainActivity : ComponentActivity() {
         if (authViewModel.state.value.authenticatedUser != null) {
             val user = authViewModel.state.value.authenticatedUser!!
             if (!user.isPhoneVerified && GuestExperiencePreferences.isPhoneSignupPending(this, user.id)) {
-                showPhoneAuthScreen(forSignupCompletion = true)
+                showPhoneAuthScreen()
                 return
             }
             // Hand off to Home as soon as the branded animation ends. Account access
@@ -553,7 +472,7 @@ class MainActivity : ComponentActivity() {
                     is Resource.Error -> {
                         if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) {
                             if (!hasInternetConnection()) showOfflineNotice()
-                        } else showLoginScreen()
+                    } else showPhoneAuthScreen()
                     }
                     is Resource.Loading, null -> Unit
                 }
@@ -601,83 +520,9 @@ class MainActivity : ComponentActivity() {
         if (returnToHomeAfterAuthCancel) showHomeScreen() else showMainScreen()
     }
 
-    fun showSignupScreen(verifiedPhoneNumber: String? = null) {
+    fun showPhoneAuthScreen() {
         returnToHomeAfterAuthCancel = currentScreen == Screen.Home || returnToHomeAfterAuthCancel
-        homeScreenView = null
-        signupPhoneVerificationPending = false
-        emailSignupVerificationPending = false
-        pendingPhoneSignupNumber = verifiedPhoneNumber
-        currentScreen = Screen.Signup
-        ensureComposeInitialized()
-    }
-
-    fun showLoginScreen() {
-        returnToHomeAfterAuthCancel = currentScreen == Screen.Home || returnToHomeAfterAuthCancel
-        homeScreenView = null
-        currentScreen = Screen.Login
-        ensureComposeInitialized()
-    }
-
-    fun showEmailVerificationScreen() {
-        homeScreenView = null
-        emailVerificationScreenView = null
-        currentScreen = Screen.EmailVerification
-        ensureComposeInitialized()
-    }
-
-    fun showPhoneAuthScreen(forSignupCompletion: Boolean = false) {
-        homeScreenView = null
-        pendingPhoneSignupNumber = null
-        signupPhoneVerificationPending = forSignupCompletion
-        currentScreen = Screen.PhoneAuth
-        ensureComposeInitialized()
-    }
-
-    fun beginEmailSignupPhoneVerification(email: String, password: String) {
-        pendingSignupEmail = email
-        pendingSignupPassword = password
-        emailSignupVerificationPending = true
-        showPhoneAuthScreen(forSignupCompletion = true)
-    }
-
-    fun isEmailSignupVerificationPending(): Boolean = emailSignupVerificationPending
-
-    fun pendingEmailSignupCredentials(): Pair<String, String>? {
-        if (!emailSignupVerificationPending || pendingSignupEmail.isBlank() || pendingSignupPassword.isBlank()) return null
-        return pendingSignupEmail to pendingSignupPassword
-    }
-
-    fun clearEmailSignupDraft() {
-        pendingSignupEmail = ""
-        pendingSignupPassword = ""
-        emailSignupVerificationPending = false
-    }
-
-    fun isSignupPhoneVerificationPending(): Boolean = signupPhoneVerificationPending
-
-    fun showOtpVerificationScreen(contact: String) {
-        homeScreenView = null
-        pendingOtpContact = contact
-        currentScreen = Screen.OtpVerification
-        ensureComposeInitialized()
-    }
-
-    fun startOtpSmsListening(onReady: () -> Unit = {}) {
-        authViewModel.clearSmsMessage()
-        otpSmsRetriever?.startListening(onReady) ?: onReady()
-    }
-
-    override fun onDestroy() {
-        otpSmsRetriever?.close()
-        otpSmsRetriever = null
-        super.onDestroy()
-    }
-
-    fun showVerificationCompleteScreen() {
-        homeScreenView = null
-        emailVerificationScreenView = null
-        currentScreen = Screen.VerificationComplete
-        ensureComposeInitialized()
+        startActivity(Intent(this, PhoneNumberActivity::class.java))
     }
 
     fun showSportSelectionScreen() {
@@ -685,12 +530,11 @@ class MainActivity : ComponentActivity() {
         if (firebaseUser != null && firebaseUser.phoneNumber.isNullOrBlank() &&
             GuestExperiencePreferences.isPhoneSignupPending(this, firebaseUser.uid)
         ) {
-            showPhoneAuthScreen(forSignupCompletion = true)
+            showPhoneAuthScreen()
             return
         }
         firebaseUser?.let { GuestExperiencePreferences.clearPhoneSignupPending(this, it.uid) }
         homeScreenView = null
-        signupPhoneVerificationPending = false
         currentScreen = Screen.SportSelection
         ensureComposeInitialized()
     }
@@ -700,14 +544,12 @@ class MainActivity : ComponentActivity() {
         if (firebaseUser != null && firebaseUser.phoneNumber.isNullOrBlank() &&
             GuestExperiencePreferences.isPhoneSignupPending(this, firebaseUser.uid)
         ) {
-            showPhoneAuthScreen(forSignupCompletion = true)
+            showPhoneAuthScreen()
             return
         }
         firebaseUser?.let { GuestExperiencePreferences.clearPhoneSignupPending(this, it.uid) }
         homeScreenView = null
-        emailVerificationScreenView = null
         returnToHomeAfterAuthCancel = false
-        signupPhoneVerificationPending = false
         openHostQuickScoringAfterReturn = false
         currentScreen = Screen.Home
         ensureComposeInitialized()
@@ -723,7 +565,6 @@ class MainActivity : ComponentActivity() {
 
     private fun showHostQuickScoringTab() {
         homeScreenView = null
-        emailVerificationScreenView = null
         openMyCricketTeamsAfterInvite = false
         openHostQuickScoringAfterReturn = true
         currentScreen = Screen.Home
@@ -736,7 +577,6 @@ class MainActivity : ComponentActivity() {
 
     fun showMembersScreen() {
         homeScreenView = null
-        emailVerificationScreenView = null
         currentScreen = Screen.Members
         ensureComposeInitialized()
     }
@@ -755,9 +595,6 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         homeScreenView?.refreshAfterResume()
         com.sportsxtreme.app.common.FirebaseInAppMessagingHelper.syncInAppMessagingState()
-        if (currentScreen == Screen.EmailVerification) {
-            emailVerificationScreenView?.autoCheckEmailVerification()
-        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -781,13 +618,12 @@ class MainActivity : ComponentActivity() {
             showHostQuickScoringTab()
             return
         }
-        if (intent.getBooleanExtra(EXTRA_FORCE_LOGIN, false)) {
-            homeScreenView = null
-            currentScreen = Screen.Login
+        if (intent.getBooleanExtra(EXTRA_REQUIRE_PHONE_AUTH, false)) {
+            showPhoneAuthScreen()
             return
         }
-        if (intent.getBooleanExtra(EXTRA_FORCE_SIGNUP, false)) {
-            showSignupScreen()
+        if (intent.getStringExtra(EXTRA_START_DESTINATION) == DESTINATION_SPORT_SELECTION) {
+            showSportSelectionScreen()
             return
         }
         extractSharedFeedPostId(intent)?.let { postId ->
@@ -801,9 +637,6 @@ class MainActivity : ComponentActivity() {
             return
         }
         receiveIncomingInviteToken(intent)
-        if (handleIncomingAuthLink(intent)) {
-            showLoginScreen()
-        }
     }
 
     private fun receiveIncomingInviteToken(intent: Intent?) {
@@ -846,10 +679,6 @@ class MainActivity : ComponentActivity() {
         val uri = intent?.data ?: return null
         if (intent.action != Intent.ACTION_VIEW || uri.scheme != INVITE_SCHEME || !isSupportedHost(uri.host) || uri.path != TOURNAMENT_INVITE_PATH) return null
         return uri.getQueryParameter(TEAM_INVITE_QUERY_PARAMETER)?.trim()?.takeIf { it.matches(TEAM_INVITE_TOKEN_PATTERN) }
-    }
-
-    private fun handleIncomingAuthLink(intent: Intent?): Boolean {
-        return authViewModel.handleIncomingEmailLink(intent?.dataString)
     }
 
     private fun extractSharedFeedPostId(intent: Intent?): String? {
@@ -1087,8 +916,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_START_DESTINATION = "extra_start_destination"
-        const val EXTRA_FORCE_LOGIN = "extra_force_login"
-        const val EXTRA_FORCE_SIGNUP = "extra_force_signup"
+        const val EXTRA_REQUIRE_PHONE_AUTH = "extra_require_phone_auth"
         const val EXTRA_OPEN_HOST_QUICK_SCORING = "open_host_quick_scoring"
         const val DESTINATION_SPORT_SELECTION = "sport_selection"
         const val EXTRA_OPEN_HOST_TAB = "open_host_tab"

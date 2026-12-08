@@ -71,7 +71,7 @@ class CreateTeamActivity : ComponentActivity() {
     private var isSavingTeam by mutableStateOf(false)
 
     private fun showGuestSignup() {
-        startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_FORCE_SIGNUP, true))
+        startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_REQUIRE_PHONE_AUTH, true))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -2,8 +2,6 @@ package com.sportsxtreme.app.presentation.auth
 
 import android.util.Log
 import com.sportsxtreme.app.common.Resource
-import com.sportsxtreme.app.domain.model.AuthSession
-import com.sportsxtreme.app.domain.model.EmailSignupRequest
 import com.sportsxtreme.app.domain.model.PendingUserProfile
 import com.sportsxtreme.app.domain.model.PhoneAuthSession
 import com.sportsxtreme.app.domain.model.User
@@ -11,11 +9,6 @@ import com.sportsxtreme.app.domain.usecase.AuthUseCases
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,168 +18,8 @@ import kotlinx.coroutines.tasks.await
 class AuthViewModel(
     private val useCases: AuthUseCases
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val _state = MutableStateFlow(AuthState(authenticatedUser = useCases.getCurrentUser()))
     val state: StateFlow<AuthState> = _state.asStateFlow()
-
-    suspend fun createEmailAccount(name: String, email: String, password: String, phoneNumber: String): Resource<AuthSession> {
-        setLoading()
-        val result = useCases.createEmailAccount(
-            EmailSignupRequest(
-                name = name,
-                email = email,
-                password = password,
-                phoneNumber = phoneNumber
-            )
-        )
-        return result.also { updateAuthSession(it) }
-    }
-
-    suspend fun resendEmailVerification(): Resource<Unit> {
-        _state.value = state.value.copy(
-            isLoading = true,
-            emailVerificationStatus = EmailVerificationStatus.ResendingEmail,
-            errorMessage = null
-        )
-        val result = useCases.resendEmailVerification()
-        return when (result) {
-            is Resource.Success -> {
-                _state.value = state.value.copy(
-                    isLoading = false,
-                    emailVerificationStatus = EmailVerificationStatus.ResendSuccess,
-                    errorMessage = null
-                )
-                Resource.Success(Unit)
-            }
-            is Resource.Error -> {
-                val message = result.message ?: "Could not resend verification email"
-                _state.value = state.value.copy(
-                    isLoading = false,
-                    emailVerificationStatus = EmailVerificationStatus.Failure,
-                    errorMessage = message
-                )
-                Resource.Error(message)
-            }
-            is Resource.Loading -> Resource.Loading()
-        }
-    }
-
-    suspend fun confirmEmailVerification(): Resource<User> {
-        val pendingUser = state.value.pendingAuthSession?.user
-            ?: useCases.getCurrentUser()
-            ?: return Resource.Error("No authenticated account is waiting for email verification.")
-        _state.value = state.value.copy(
-            isLoading = true,
-            emailVerificationStatus = EmailVerificationStatus.CheckingVerification,
-            errorMessage = null
-        )
-
-        return when (val result = useCases.checkEmailVerification()) {
-            is Resource.Success -> {
-                if (result.data == true) {
-                    completeAuthentication(pendingUser.copy(isEmailVerified = true))
-                } else {
-                    val message = "Your email has not been verified yet."
-                    _state.value = state.value.copy(
-                        isLoading = false,
-                        emailVerificationStatus = EmailVerificationStatus.NotVerified,
-                        errorMessage = message
-                    )
-                    Resource.Error(message)
-                }
-            }
-            is Resource.Error -> {
-                val message = result.message ?: "Could not check email verification"
-                _state.value = state.value.copy(
-                    isLoading = false,
-                    emailVerificationStatus = EmailVerificationStatus.Failure,
-                    errorMessage = message
-                )
-                Resource.Error(message)
-            }
-            is Resource.Loading -> Resource.Loading()
-        }
-    }
-
-    suspend fun signInWithGoogle(idToken: String, existingAccountOnly: Boolean = false): Resource<AuthSession> {
-        setLoading()
-        val result = useCases.signInWithGoogle(idToken, existingAccountOnly)
-        if (result is Resource.Success) {
-            val access = assertAccountAccess()
-            if (access is Resource.Error) {
-                val denied = Resource.Error<AuthSession>(access.message ?: "This account cannot be used.")
-                return denied.also { updateAuthSession(it) }
-            }
-        }
-        return result.also { updateAuthSession(it) }
-    }
-
-    suspend fun signInWithEmailAndPassword(email: String, password: String): Resource<User> {
-        _state.value = state.value.copy(isLoading = true, errorMessage = null)
-        return when (val result = useCases.signInWithEmailAndPassword(email, password)) {
-            is Resource.Success -> {
-                val session = result.data ?: return Resource.Error("Login returned an empty account.")
-                val access = assertAccountAccess()
-                if (access is Resource.Error) {
-                    val denied = Resource.Error<User>(access.message ?: "This account cannot be used.")
-                    setError(denied.message ?: "This account cannot be used.")
-                    return denied
-                }
-                completeAuthenticationInBackground(session.user)
-            }
-            is Resource.Error -> {
-                val message = result.message ?: "Login failed"
-                _state.value = state.value.copy(isLoading = false, errorMessage = message)
-                Resource.Error(message)
-            }
-            is Resource.Loading -> Resource.Loading()
-        }
-    }
-
-    suspend fun sendLoginEmailLink(email: String): Resource<Unit> {
-        _state.value = state.value.copy(isLoading = true, errorMessage = null)
-        return when (val result = useCases.sendLoginEmailLink(email)) {
-            is Resource.Success -> {
-                _state.value = state.value.copy(isLoading = false, errorMessage = null)
-                Resource.Success(Unit)
-            }
-            is Resource.Error -> {
-                val message = result.message ?: "Could not send login link"
-                _state.value = state.value.copy(isLoading = false, errorMessage = message)
-                Resource.Error(message)
-            }
-            is Resource.Loading -> Resource.Loading()
-        }
-    }
-
-    suspend fun completeEmailLinkLogin(email: String, link: String? = null): Resource<User> {
-        _state.value = state.value.copy(isLoading = true, errorMessage = null)
-        return when (val result = useCases.completeEmailLinkLogin(email, link)) {
-            is Resource.Success -> {
-                val session = result.data ?: return Resource.Error("Login returned an empty account.")
-                completeAuthentication(session.user.copy(isEmailVerified = true))
-            }
-            is Resource.Error -> {
-                val message = result.message ?: "Login failed"
-                _state.value = state.value.copy(isLoading = false, errorMessage = message)
-                Resource.Error(message)
-            }
-            is Resource.Loading -> Resource.Loading()
-        }
-    }
-
-    fun handleIncomingEmailLink(link: String?): Boolean {
-        if (link.isNullOrBlank()) return false
-        return useCases.handleIncomingEmailLink(link)
-    }
-
-    fun hasPendingEmailSignInLink(): Boolean {
-        return useCases.getPendingEmailLink.hasPendingLink()
-    }
-
-    fun pendingEmailForLink(): String? {
-        return useCases.getPendingEmailLink.pendingEmail()
-    }
 
     fun receiveSmsMessage(message: String) {
         _state.value = state.value.copy(smsMessage = message)
@@ -194,56 +27,6 @@ class AuthViewModel(
 
     fun clearSmsMessage() {
         _state.value = state.value.copy(smsMessage = null)
-    }
-
-    suspend fun completePendingAuthentication(): Resource<User> {
-        val authSession = state.value.pendingAuthSession
-            ?: return Resource.Error("No authenticated account is waiting to be completed.")
-        return completeAuthenticationInBackground(authSession.user)
-    }
-
-    private suspend fun completeAuthenticationInBackground(user: User): Resource<User> {
-        val access = assertAccountAccess()
-        if (access is Resource.Error) {
-            setError(access.message ?: "This account cannot be used.")
-            return Resource.Error(access.message ?: "This account cannot be used.")
-        }
-        _state.value = state.value.copy(
-            isLoading = false,
-            pendingAuthSession = null,
-            pendingPhoneSession = null,
-            authenticatedUser = user,
-            emailVerificationStatus = if (user.isEmailVerified) {
-                EmailVerificationStatus.Verified
-            } else {
-                state.value.emailVerificationStatus
-            },
-            errorMessage = null
-        )
-        com.sportsxtreme.app.common.FirebaseInAppMessagingHelper.syncInAppMessagingState(user.id)
-
-        scope.launch {
-            val result = withTimeoutOrNull(PROFILE_WRITE_TIMEOUT_MS) {
-                useCases.createOrUpdateUserProfile(
-                    PendingUserProfile(
-                        id = user.id,
-                        name = user.name,
-                        email = user.email,
-                        phoneNumber = user.mobileNumber,
-                        profilePhotoUrl = user.profilePhotoUrl,
-                        authProvider = user.authProvider,
-                        isEmailVerified = user.isEmailVerified,
-                        isPhoneVerified = user.isPhoneVerified
-                    )
-                )
-            }
-            when (result) {
-                is Resource.Success -> Log.d(TAG, "[AUTH] Background profile sync completed for uid=${user.id}")
-                is Resource.Error -> Log.w(TAG, "[AUTH] Background profile sync failed for uid=${user.id}: ${result.message}")
-                is Resource.Loading, null -> Log.w(TAG, "[AUTH] Background profile sync timed out for uid=${user.id}")
-            }
-        }
-        return Resource.Success(user)
     }
 
     private suspend fun assertAccountAccess(): Resource<Unit> = try {
@@ -271,7 +54,6 @@ class AuthViewModel(
             _state.value = state.value.copy(
                 isLoading = false,
                 authenticatedUser = null,
-                pendingAuthSession = null,
                 pendingPhoneSession = null,
                 errorMessage = error.localizedMessage ?: "This account cannot be used."
             )
@@ -289,24 +71,6 @@ class AuthViewModel(
         )
         com.sportsxtreme.app.common.FirebaseInAppMessagingHelper.syncInAppMessagingState(user.id)
         return Resource.Success(user)
-    }
-
-    suspend fun completePhoneSignup(
-        name: String,
-        email: String,
-        password: String,
-        phoneNumber: String
-    ): Resource<User> {
-        val currentUser = useCases.getCurrentUser()
-            ?: return Resource.Error("Phone authentication session has expired. Please try again.")
-        if (currentUser.mobileNumber != phoneNumber) {
-            return Resource.Error("The verified phone number does not match this signup session. Verify your phone again.")
-        }
-        return when (val linked = useCases.linkEmailPasswordToPhoneUser(name, email, password)) {
-            is Resource.Success -> completeAuthentication(linked.data ?: currentUser)
-            is Resource.Error -> linked
-            is Resource.Loading -> Resource.Loading()
-        }
     }
 
     suspend fun sendPhoneOtp(phoneNumber: String): Resource<PhoneAuthSession> {
@@ -417,23 +181,9 @@ class AuthViewModel(
         }
     }
 
-    fun completeWithVerifiedPhone(phoneNumber: String): Resource<User> {
-        val authSession = state.value.pendingAuthSession
-            ?: return Resource.Error("No authenticated account is waiting for phone verification.")
-        val user = authSession.user.copy(mobileNumber = phoneNumber, isPhoneVerified = true)
-        _state.value = state.value.copy(
-            isLoading = false,
-            pendingAuthSession = null,
-            authenticatedUser = user,
-            phoneVerificationStatus = PhoneVerificationStatus.VerificationSuccess,
-            errorMessage = null
-        )
-        return Resource.Success(user)
-    }
-
     private suspend fun completeAuthentication(
         user: User,
-        timeoutMs: Long = PROFILE_WRITE_TIMEOUT_MS
+        timeoutMs: Long
     ): Resource<User> {
         _state.value = state.value.copy(isLoading = true, errorMessage = null)
         val result = withTimeoutOrNull(timeoutMs) {
@@ -465,7 +215,6 @@ class AuthViewModel(
 
         _state.value = state.value.copy(
             isLoading = false,
-            pendingAuthSession = null,
             pendingPhoneSession = null,
             authenticatedUser = authenticatedUser,
             emailVerificationStatus = if (authenticatedUser.isEmailVerified) {
@@ -481,10 +230,6 @@ class AuthViewModel(
 
 
 
-    fun clear() {
-        scope.cancel()
-    }
-
     private suspend fun markPhoneVerified(
         phoneNumber: String,
         status: PhoneVerificationStatus,
@@ -492,47 +237,23 @@ class AuthViewModel(
     ): Resource<Unit> {
         val access = assertAccountAccess()
         if (access is Resource.Error) return access
-        val verifiedUser = state.value.pendingAuthSession?.user?.copy(
+        val signedInUser = useCases.getCurrentUser()
+            ?: return Resource.Error("Phone authentication session has expired. Please try again.")
+        val verifiedUser = signedInUser.copy(
+            name = signedInUser.name.ifBlank { "SportsXtreme Athlete" },
             mobileNumber = phoneNumber,
             isPhoneVerified = true
         )
-        if (verifiedUser != null) {
-            val profileResult = withTimeoutOrNull(PHONE_PROFILE_WRITE_TIMEOUT_MS) {
-                useCases.createOrUpdateUserProfile(
-                    PendingUserProfile(
-                        id = verifiedUser.id,
-                        name = verifiedUser.name,
-                        email = verifiedUser.email,
-                        phoneNumber = verifiedUser.mobileNumber,
-                        profilePhotoUrl = verifiedUser.profilePhotoUrl,
-                        authProvider = verifiedUser.authProvider,
-                        isEmailVerified = verifiedUser.isEmailVerified,
-                        isPhoneVerified = verifiedUser.isPhoneVerified
-                    )
-                )
-            } ?: Resource.Error("Phone verified, but profile update timed out. Try again.")
-
-            if (profileResult is Resource.Error) {
-                Log.w(TAG, "[AUTH] Phone verified, but profile update failed: ${profileResult.message}. Proceeding with verified user.")
-            }
-        }
-        if (!isNewPhoneUser && verifiedUser == null) {
-            val currentUser = useCases.getCurrentUser()
-                ?: return Resource.Error("Phone authentication session has expired. Please try again.")
-            return when (completeAuthentication(
-                currentUser.copy(mobileNumber = phoneNumber, isPhoneVerified = true),
-                timeoutMs = PHONE_PROFILE_WRITE_TIMEOUT_MS
-            )) {
-                is Resource.Success -> Resource.Success(Unit)
-                is Resource.Error -> Resource.Error("Phone profile setup failed")
-                is Resource.Loading -> Resource.Loading()
-            }
-        }
+        // Phone sign-in has already selected the canonical Firebase UID. Merge the
+        // profile at that UID for both first-time users and accounts with a linked phone.
+        // Firestore's createOrUpdate path uses merge writes, preserving existing data.
+        val completed = completeAuthentication(verifiedUser, timeoutMs = PHONE_PROFILE_WRITE_TIMEOUT_MS)
+        if (completed is Resource.Error) return Resource.Error(completed.message ?: "Phone profile setup failed")
+        if (completed is Resource.Loading) return Resource.Loading()
         _state.value = state.value.copy(
             isLoading = false,
-            pendingAuthSession = null,
             pendingPhoneSession = null,
-            authenticatedUser = verifiedUser ?: state.value.authenticatedUser,
+            authenticatedUser = verifiedUser,
             isNewPhoneUser = isNewPhoneUser,
             phoneVerificationStatus = status,
             errorMessage = null
@@ -543,25 +264,6 @@ class AuthViewModel(
     fun onAutoVerified(session: PhoneAuthSession) {
         Log.i(TAG, "[OTP_SYSTEM] AuthViewModel.onAutoVerified received auto-verified session for ${session.phoneNumber}")
         updatePhoneSession(Resource.Success(session))
-    }
-
-    private fun updateAuthSession(result: Resource<AuthSession>) {
-        when (result) {
-            is Resource.Success -> {
-                _state.value = state.value.copy(
-                    isLoading = false,
-                    pendingAuthSession = result.data,
-                    emailVerificationStatus = if (result.data?.user?.isEmailVerified == true) {
-                        EmailVerificationStatus.Verified
-                    } else {
-                        EmailVerificationStatus.Idle
-                    },
-                    errorMessage = null
-                )
-            }
-            is Resource.Error -> setError(result.message ?: "Authentication failed")
-            is Resource.Loading -> setLoading()
-        }
     }
 
     private fun updatePhoneSession(result: Resource<PhoneAuthSession>) {
@@ -594,22 +296,8 @@ class AuthViewModel(
         _state.value = state.value.copy(isLoading = true, errorMessage = null)
     }
 
-    private fun setError(message: String) {
-        _state.value = state.value.copy(
-            isLoading = false,
-            phoneVerificationStatus = PhoneVerificationStatus.VerificationFailure,
-            errorMessage = message
-        )
-    }
-
-    private fun String.isFirestoreDatabaseMissing(): Boolean {
-        return contains("database (default) does not exist", ignoreCase = true) ||
-            contains("Cloud Firestore database", ignoreCase = true)
-    }
-
     private companion object {
         private const val TAG = "AuthViewModel"
-        const val PROFILE_WRITE_TIMEOUT_MS = 15_000L
         private const val PHONE_PROFILE_WRITE_TIMEOUT_MS = 5_000L
     }
 }

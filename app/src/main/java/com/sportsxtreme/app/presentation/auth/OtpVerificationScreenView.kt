@@ -517,10 +517,9 @@ class OtpVerificationScreenView @JvmOverloads constructor(
             setOnClickListener {
                 val mainActivity = context as? MainActivity
                 if (mainActivity != null) {
-                    mainActivity.showPhoneAuthScreen(
-                        forSignupCompletion = mainActivity.isSignupPhoneVerificationPending()
-                    )
+                    mainActivity.showPhoneAuthScreen()
                 } else {
+                    context.startActivity(Intent(context, PhoneNumberActivity::class.java))
                     (context as? Activity)?.finish()
                 }
             }
@@ -543,16 +542,7 @@ class OtpVerificationScreenView @JvmOverloads constructor(
                 is Resource.Success -> {
                     Log.i("OTP_SYSTEM", "[UI] verifyOtp SUCCESS! isNewUser=${result.data}")
                     showMessage("Verification complete.")
-                    val mainActivity = context as? MainActivity
-                    if (mainActivity?.isEmailSignupVerificationPending() == true) {
-                        finishEmailSignupAfterPhoneVerification(mainActivity)
-                    } else if (mainActivity?.isSignupPhoneVerificationPending() == true) {
-                        mainActivity.showHomeScreen()
-                    } else if (result.data == true) {
-                        (context as? MainActivity)?.showSignupScreen(contact)
-                    } else {
-                        navigateAfterVerification(context)
-                    }
+                    navigateAfterVerification(context, result.data == true)
                 }
                 is Resource.Error -> {
                     Log.e("OTP_SYSTEM", "[UI] verifyOtp FAILED: ${result.message}")
@@ -571,25 +561,6 @@ class OtpVerificationScreenView @JvmOverloads constructor(
         }
     }
 
-    private suspend fun finishEmailSignupAfterPhoneVerification(mainActivity: MainActivity) {
-        val credentials = mainActivity.pendingEmailSignupCredentials()
-        if (credentials == null) {
-            showError("Signup details expired. Please restart signup.")
-            return
-        }
-        val (email, password) = credentials
-        val name = email.substringBefore('@').replace(Regex("[._-]+"), " ").trim()
-            .ifBlank { "SportsXtreme Athlete" }
-        when (val result = authViewModel.completePhoneSignup(name, email, password, contact)) {
-            is Resource.Success -> {
-                mainActivity.clearEmailSignupDraft()
-                mainActivity.showSportSelectionScreen()
-            }
-            is Resource.Error -> showError(result.message ?: "Phone verified, but account setup failed. Please try again.")
-            is Resource.Loading -> Unit
-        }
-    }
-
     private fun verifyAutomaticallyIfReady(context: Context) {
         val autoVerified = authViewModel.state.value.pendingPhoneSession?.isAutoVerified == true
         Log.d("OTP_SYSTEM", "[UI] verifyAutomaticallyIfReady check: autoVerified=$autoVerified")
@@ -601,16 +572,7 @@ class OtpVerificationScreenView @JvmOverloads constructor(
             when (val result = authViewModel.verifyPhoneOtp("")) {
                 is Resource.Success -> {
                     Log.i("OTP_SYSTEM", "[UI] verifyAutomaticallyIfReady SUCCESS! isNewUser=${result.data}")
-                    val mainActivity = context as? MainActivity
-                    if (mainActivity?.isEmailSignupVerificationPending() == true) {
-                        finishEmailSignupAfterPhoneVerification(mainActivity)
-                    } else if (mainActivity?.isSignupPhoneVerificationPending() == true) {
-                        mainActivity.showHomeScreen()
-                    } else if (result.data == true) {
-                        (context as? MainActivity)?.showSignupScreen(contact)
-                    } else {
-                        navigateAfterVerification(context)
-                    }
+                    navigateAfterVerification(context, result.data == true)
                 }
                 is Resource.Error -> {
                     Log.e("OTP_SYSTEM", "[UI] verifyAutomaticallyIfReady FAILED: ${result.message}")
@@ -649,25 +611,20 @@ class OtpVerificationScreenView @JvmOverloads constructor(
             setVerifying(false)
             }
         }
-        when (val host = context) {
-            is MainActivity -> host.startOtpSmsListening(requestResend)
-            is PhooneNumberAfterGoogleLogin -> host.startOtpSmsListening(requestResend)
-            else -> requestResend()
-        }
+        (context as? OtpVerificationActivity)?.startOtpSmsListening(requestResend) ?: requestResend()
     }
 
-    private fun navigateAfterVerification(context: Context) {
+    private fun navigateAfterVerification(context: Context, isNewUser: Boolean) {
         postDelayed({
-            val mainActivity = context as? MainActivity
-            if (mainActivity != null) {
-                mainActivity.showSportSelectionScreen()
-            } else {
-                context.startActivity(
-                    Intent(context, MainActivity::class.java)
-                        .putExtra(MainActivity.EXTRA_START_DESTINATION, MainActivity.DESTINATION_SPORT_SELECTION)
-                )
-                (context as? Activity)?.finish()
-            }
+            context.startActivity(
+                Intent(context, MainActivity::class.java).apply {
+                    if (isNewUser) {
+                        putExtra(MainActivity.EXTRA_START_DESTINATION, MainActivity.DESTINATION_SPORT_SELECTION)
+                    }
+                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+            )
+            (context as? Activity)?.finish()
         }, 420L)
     }
 

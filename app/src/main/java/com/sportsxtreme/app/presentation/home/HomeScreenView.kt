@@ -315,12 +315,12 @@ class HomeScreenView @JvmOverloads constructor(
                 }
                 addView(dialogButton("Login") {
                     dialog.dismiss()
-                    (context as? MainActivity)?.showLoginScreen()
+                    (context as? MainActivity)?.showPhoneAuthScreen()
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(dialogButton("Cancel") { dialog.dismiss() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(dialogButton("Sign up") {
                     dialog.dismiss()
-                    (context as? MainActivity)?.showSignupScreen()
+                    (context as? MainActivity)?.showPhoneAuthScreen()
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
@@ -607,7 +607,7 @@ class HomeScreenView @JvmOverloads constructor(
                                 setPadding(dp(10), 0, dp(10), 0)
                                 setOnClickListener {
                                     drawerLayout.closeDrawer(GravityCompat.START)
-                                    (context as? MainActivity)?.showSignupScreen()
+                                    (context as? MainActivity)?.showPhoneAuthScreen()
                                         ?: Toast.makeText(context, "Open sign up to create an account", Toast.LENGTH_SHORT).show()
                                 }
                             },
@@ -1542,7 +1542,7 @@ class HomeScreenView @JvmOverloads constructor(
                                     GuestAccessCard(
                                         title = "Your tournaments",
                                         detail = "Login or sign up to see all your tournaments.",
-                                        onSignup = { (context as? MainActivity)?.showSignupScreen() }
+                                        onSignup = { (context as? MainActivity)?.showPhoneAuthScreen() }
                                     )
                                 }
                             }
@@ -1576,7 +1576,7 @@ class HomeScreenView @JvmOverloads constructor(
                                         GuestAccessCard(
                                             title = "Quick Scoring",
                                             detail = "Login or sign up to start quick scoring.",
-                                            onSignup = { (context as? MainActivity)?.showSignupScreen() }
+                                            onSignup = { (context as? MainActivity)?.showPhoneAuthScreen() }
                                         )
                                     }
                                 }, blockParams(top = 18))

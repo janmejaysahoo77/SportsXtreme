@@ -29,7 +29,10 @@
                 tools:node="remove" />
         </provider>
         <activity
-            android:name=".presentation.auth.PhooneNumberAfterGoogleLogin"
+            android:name=".presentation.auth.PhoneNumberActivity"
+            android:exported="false" />
+        <activity
+            android:name=".presentation.auth.OtpVerificationActivity"
             android:exported="false" />
         <activity
             android:name=".presentation.clubs.ClubLandingActivity"
@@ -231,17 +234,6 @@
                     android:scheme="https"
                     android:host="sportsxtreme-95fbb.web.app"
                     android:path="/team" />
-            </intent-filter>
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data
-                    android:scheme="https"
-                    android:host="sportsxtreme-95fbb.firebaseapp.com"
-                    android:pathPrefix="/auth" />
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

@@ -255,7 +255,7 @@ private fun QuickScoringScreen(
                         onSignup = {
                             context.startActivity(
                                 Intent(context, MainActivity::class.java)
-                                    .putExtra(MainActivity.EXTRA_FORCE_SIGNUP, true)
+                                    .putExtra(MainActivity.EXTRA_REQUIRE_PHONE_AUTH, true)
                             )
                         }
                     )

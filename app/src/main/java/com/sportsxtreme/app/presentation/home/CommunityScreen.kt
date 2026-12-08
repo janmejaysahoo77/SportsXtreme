@@ -628,8 +628,8 @@ fun CommunityScreen(
             GuestAuthDialog(
                 detail = detail,
                 onDismiss = { guestPromptDetail = null },
-                onSignup = { guestPromptDetail = null; (context as? MainActivity)?.showSignupScreen() },
-                onLogin = { guestPromptDetail = null; (context as? MainActivity)?.showLoginScreen() }
+                onSignup = { guestPromptDetail = null; (context as? MainActivity)?.showPhoneAuthScreen() },
+                onLogin = { guestPromptDetail = null; (context as? MainActivity)?.showPhoneAuthScreen() }
             )
         }
 
