@@ -12,24 +12,28 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,13 +51,18 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -111,6 +120,7 @@ fun PhoneNumberScreen(
     onNext: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val compact = LocalConfiguration.current.screenHeightDp < 760
     val coroutineScope = rememberCoroutineScope()
     var phoneText by remember { mutableStateOf("") }
     var isFocused by remember { mutableStateOf(false) }
@@ -166,7 +176,6 @@ fun PhoneNumberScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        // Background Image - UNCHANGED as requested
         Image(
             painter = painterResource(R.drawable.phoneauthbg),
             contentDescription = null,
@@ -181,9 +190,9 @@ fun PhoneNumberScreen(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0x1000030C),
-                            Color(0x4200050C),
-                            Color(0xA600040A)
+                            Color(0x3000030C),
+                            Color(0x7000050C),
+                            Color(0xF000040A)
                         )
                     )
                 )
@@ -195,116 +204,70 @@ fun PhoneNumberScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
+                .verticalScroll(rememberScrollState())
+                // Give the card the remaining viewport height, but let the form scroll when needed.
+                .height(IntrinsicSize.Min)
         ) {
-            // TOP SECTION: Header + Hero + Sports icons
+            // Upper Section
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 22.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .padding(top = 12.dp, bottom = 16.dp)
             ) {
-                // 1. TOP BRAND RAIL: appicon2 + text
+                // Top Branding Header
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp)
                 ) {
                     Image(
                         painter = painterResource(R.drawable.appicon2),
-                        contentDescription = "SportsXtreme",
-                        modifier = Modifier.size(44.dp)
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(if (compact) 48.dp else 58.dp)
+                            .clip(RoundedCornerShape(12.dp))
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(14.dp))
                     Column {
                         Text(
                             text = "SportsXtreme",
                             color = Color.White,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontStyle = FontStyle.Italic
+                            fontSize = if (compact) 22.sp else 26.sp,
+                            fontWeight = FontWeight.Black,
+                            fontStyle = FontStyle.Italic,
+                            letterSpacing = (-0.5).sp
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "EVERY GAME, EVERY GLORY",
-                            color = Color(0xFFA0B2C4),
-                            fontSize = 8.5.sp,
+                            color = Color(0xFF00A3FF),
+                            fontSize = if (compact) 10.sp else 11.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.6.sp
+                            letterSpacing = 1.5.sp
                         )
                     }
                 }
 
-                // 2. HERO HEADLINE SECTION
-                Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                    Text(
-                        text = "Join the",
-                        color = Color.White,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
-                        lineHeight = 36.sp
-                    )
-                    Text(
-                        text = "SportsXtreme",
-                        color = Color.White,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
-                        lineHeight = 36.sp
-                    )
-                    Text(
-                        text = "Community",
-                        color = Color(0xFFC1FF00), // Bright Neon Green
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
-                        lineHeight = 36.sp
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Create your account to track matches,\njoin teams, tournaments and more.",
-                        color = Color(0xFF9AAEC4),
-                        fontSize = 12.5.sp,
-                        lineHeight = 17.sp,
-                        fontWeight = FontWeight.Normal
-                    )
-                }
+                Spacer(modifier = Modifier.height(if (compact) 14.dp else 24.dp))
 
-                // 3. SPORTS ICONS STRIP
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Start,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val sports = listOf("🏏", "⚽", "🏐", "🏀", "🏸")
-                    sports.forEachIndexed { index, icon ->
-                        val isSelected = (index == 0)
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) Color(0xFF04182B) else Color(0xFF04121F))
-                                .border(
-                                    width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) Color(0xFF00A3FF) else Color(0x33189BE5),
-                                    shape = RoundedCornerShape(12.dp)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(text = icon, fontSize = 18.sp)
-                        }
-                        if (index < sports.lastIndex) {
-                            Spacer(modifier = Modifier.width(10.dp))
-                        }
-                    }
-                }
+                // Community Headline
+                CommunityHeadline(compact)
+
+                Spacer(modifier = Modifier.height(if (compact) 14.dp else 22.dp))
+
+                // Community Benefits
+                CommunityBenefits(compact)
+
+                Spacer(modifier = Modifier.height(if (compact) 16.dp else 24.dp))
+
+                // Sports Icons Row (just upper to card)
+                SportsIconsRow()
             }
 
-            // DOWN CARD (BOTTOM CARD) - Wrap content height (decreased height as requested!)
+            // Bottom Phone Verification Card
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .wrapContentHeight()
+                    .weight(1f)
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .border(
                         width = 1.dp,
@@ -317,7 +280,7 @@ fun PhoneNumberScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
                                 listOf(Color(0xFA051322), Color(0xFF020913))
@@ -326,63 +289,34 @@ fun PhoneNumberScreen(
                         .padding(horizontal = 22.dp, vertical = 20.dp)
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Title: Add Phone
+                        Spacer(Modifier.weight(0.6f))
                         Text(
-                            text = "Add Phone",
+                            text = "Verify your phone",
                             color = Color.White,
-                            fontSize = 25.sp,
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
-                            fontStyle = FontStyle.Italic,
+                            letterSpacing = (-0.4).sp,
                             textAlign = TextAlign.Center
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        // Subtitle: One more step to secure your Google signup.
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "One more step to secure your Google signup.",
-                            color = Color(0xFF90A1B5),
-                            fontSize = 12.sp,
-                            fontStyle = FontStyle.Italic,
-                            textAlign = TextAlign.Center
+                            text = "We’ll text you a code to finish signing up.",
+                            color = Color(0xFFB8CBE0),
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            textAlign = TextAlign.Center,
+                            style = TextStyle(lineBreak = LineBreak.Heading)
                         )
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(Modifier.weight(1f))
 
-                        // Status Pill / Badge
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Color(0xFF09192A))
-                                .border(1.dp, Color(0x801D3B5C), RoundedCornerShape(50))
-                                .padding(horizontal = 16.dp, vertical = 7.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFC1FF00))
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Phone OTP verification required",
-                                color = Color(0xFFE2ECE5),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontStyle = FontStyle.Italic
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Input Label: Phone Number
                         Text(
-                            text = "Phone Number",
-                            color = Color(0xFF90A0B2),
-                            fontSize = 12.5.sp,
-                            fontStyle = FontStyle.Italic,
+                            text = "Phone number",
+                            color = Color(0xFFD3E1F0),
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -394,7 +328,7 @@ fun PhoneNumberScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
+                                .heightIn(min = 52.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Color(0xFF071524))
                                 .border(
@@ -433,8 +367,7 @@ fun PhoneNumberScreen(
                                 textStyle = TextStyle(
                                     color = Color.White,
                                     fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontStyle = FontStyle.Italic
+                                    fontWeight = FontWeight.Medium
                                 ),
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -442,10 +375,9 @@ fun PhoneNumberScreen(
                                     Box(contentAlignment = Alignment.CenterStart) {
                                         if (phoneText.isEmpty()) {
                                             Text(
-                                                text = "Mobile Number",
-                                                color = Color(0xFF4D5E70),
-                                                fontSize = 16.sp,
-                                                fontStyle = FontStyle.Italic
+                                                text = "Enter number",
+                                                color = Color(0xFF94A9BF),
+                                                fontSize = 16.sp
                                             )
                                         }
                                         innerTextField()
@@ -459,26 +391,29 @@ fun PhoneNumberScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(18.dp),
+                                .heightIn(min = 18.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             if (!errorMessage.isNullOrEmpty()) {
                                 Text(
                                     text = errorMessage!!,
-                                    color = Color(0xFFFF5252),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFF9393),
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    modifier = Modifier.padding(bottom = 8.dp),
                                     textAlign = TextAlign.Center
                                 )
                             }
                         }
+
+                        Spacer(Modifier.weight(1f))
 
                         // Next Button
                         val isReady = phoneText.length >= 10
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
+                                .heightIn(min = 52.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(
                                     Brush.horizontalGradient(
@@ -496,11 +431,10 @@ fun PhoneNumberScreen(
                                 horizontalArrangement = Arrangement.Center
                             ) {
                                 Text(
-                                    text = if (isSending) "Sending OTP..." else "Next",
+                                    text = if (isSending) "Sending code…" else "Send code",
                                     color = Color(0xFF0E1A00),
                                     fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontStyle = FontStyle.Italic
+                                    fontWeight = FontWeight.Bold
                                 )
                                 if (!isSending) {
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -514,14 +448,14 @@ fun PhoneNumberScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(Modifier.weight(0.6f))
 
                         // Back to Sign Up Link
                         Text(
-                            text = "Back to Sign Up",
+                            text = "Back to sign up",
                             color = Color(0xFF38B6FF),
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontStyle = FontStyle.Italic,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -530,8 +464,143 @@ fun PhoneNumberScreen(
                                 }
                                 .padding(vertical = 4.dp)
                         )
+                        Spacer(Modifier.weight(0.4f))
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommunityHeadline(compact: Boolean) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 22.dp)
+    ) {
+        // Kicker badge row
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 24.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF00D2FF), Color(0xFFC1FF00))
+                        )
+                    )
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "JOIN THE COMMUNITY",
+                color = Color(0xFF63D9FF),
+                fontSize = if (compact) 11.sp else 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 2.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Main Headline text with consistent line height and crisp font size
+        Text(
+            text = buildAnnotatedString {
+                append("SportsXtreme\n")
+                withStyle(SpanStyle(color = Color(0xFFC1FF00))) {
+                    append("Community")
+                }
+            },
+            color = Color.White,
+            fontSize = if (compact) 32.sp else 38.sp,
+            fontWeight = FontWeight.Black,
+            fontStyle = FontStyle.Italic,
+            lineHeight = if (compact) 36.sp else 44.sp,
+            letterSpacing = (-0.5).sp
+        )
+    }
+}
+
+@Composable
+private fun CommunityBenefits(compact: Boolean) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)
+    ) {
+        listOf("Track matches in real-time", "Join local & national teams", "Enter exciting tournaments").forEach { benefit ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x2200A3FF))
+                        .border(1.dp, Color(0x6600A3FF), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = Color(0xFF00A3FF),
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = benefit,
+                    color = Color(0xFFE2EFFC),
+                    fontSize = if (compact) 14.sp else 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.2.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SportsIconsRow() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 22.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val sports = listOf("🏏", "⚽", "🏐", "🏀", "🏸")
+        sports.forEachIndexed { index, icon ->
+            val isSelected = (index == 0)
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        if (isSelected) {
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF0A2E4E), Color(0xFF04192D))
+                            )
+                        } else {
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF0A1C2C), Color(0xFF04101B))
+                            )
+                        }
+                    )
+                    .border(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) Color(0xFFC1FF00) else Color(0x3300A3FF),
+                        shape = RoundedCornerShape(14.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = icon,
+                    fontSize = 20.sp
+                )
             }
         }
     }

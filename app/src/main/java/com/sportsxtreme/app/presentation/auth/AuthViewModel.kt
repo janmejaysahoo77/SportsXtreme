@@ -29,6 +29,14 @@ class AuthViewModel(
         _state.value = state.value.copy(smsMessage = null)
     }
 
+    fun onInitialProfileSaved(userId: String, name: String, photoUrl: String?) {
+        val user = state.value.authenticatedUser?.takeIf { it.id == userId } ?: return
+        _state.value = state.value.copy(
+            authenticatedUser = user.copy(name = name, profilePhotoUrl = photoUrl),
+            isNewPhoneUser = false
+        )
+    }
+
     private suspend fun assertAccountAccess(): Resource<Unit> = try {
         FirebaseFunctions.getInstance()
             .getHttpsCallable("assertAccountAccess")

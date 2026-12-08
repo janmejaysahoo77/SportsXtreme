@@ -81,6 +81,7 @@ import com.sportsxtreme.app.common.Resource
 import com.sportsxtreme.app.data.di.AuthDependencies
 import com.sportsxtreme.app.presentation.home.HomeScreenView
 import com.sportsxtreme.app.presentation.profile.ProfileActivity
+import com.sportsxtreme.app.presentation.profile.InitialPofilePageActivity
 import com.sportsxtreme.app.presentation.home.LiveMatchViewModel
 import com.sportsxtreme.app.presentation.media.XtremeMediaActivity
 import com.sportsxtreme.app.presentation.store.ShoppingActivity
@@ -456,6 +457,11 @@ class MainActivity : ComponentActivity() {
             val user = authViewModel.state.value.authenticatedUser!!
             if (!user.isPhoneVerified && GuestExperiencePreferences.isPhoneSignupPending(this, user.id)) {
                 showPhoneAuthScreen()
+                return
+            }
+            if (GuestExperiencePreferences.isInitialProfilePending(this, user.id)) {
+                startActivity(Intent(this, InitialPofilePageActivity::class.java))
+                finish()
                 return
             }
             // Hand off to Home as soon as the branded animation ends. Account access

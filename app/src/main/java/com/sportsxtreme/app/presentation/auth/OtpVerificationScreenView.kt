@@ -40,6 +40,7 @@ import com.sportsxtreme.app.common.WindowInsetsUtils
 import com.sportsxtreme.app.data.di.AuthDependencies
 import com.sportsxtreme.app.presentation.components.AuthBackgroundView
 import com.sportsxtreme.app.presentation.phoneAuth.Country
+import com.sportsxtreme.app.presentation.profile.InitialPofilePageActivity
 import com.google.android.gms.auth.api.phone.SmsRetriever
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
@@ -67,6 +68,7 @@ class OtpVerificationScreenView @JvmOverloads constructor(
     private val otpScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var resendCount = 0
     private var isVerifying = false
+    private var navigationScheduled = false
     private var isSmsReceiverRegistered = false
     private var isDistributingOtp = false
 
@@ -615,15 +617,22 @@ class OtpVerificationScreenView @JvmOverloads constructor(
     }
 
     private fun navigateAfterVerification(context: Context, isNewUser: Boolean) {
+        if (navigationScheduled) return
+        navigationScheduled = true
+        val uid = authViewModel.state.value.authenticatedUser?.id
+        if (uid != null && (isNewUser || GuestExperiencePreferences.isPhoneSignupPending(context, uid))) {
+            GuestExperiencePreferences.setInitialProfilePending(context, uid, true)
+            GuestExperiencePreferences.clearPhoneSignupPending(context, uid)
+        }
         postDelayed({
-            context.startActivity(
+            val destination = if (uid != null && GuestExperiencePreferences.isInitialProfilePending(context, uid)) {
+                Intent(context, InitialPofilePageActivity::class.java)
+            } else {
                 Intent(context, MainActivity::class.java).apply {
-                    if (isNewUser) {
-                        putExtra(MainActivity.EXTRA_START_DESTINATION, MainActivity.DESTINATION_SPORT_SELECTION)
-                    }
                     addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
-            )
+            }
+            context.startActivity(destination)
             (context as? Activity)?.finish()
         }, 420L)
     }
