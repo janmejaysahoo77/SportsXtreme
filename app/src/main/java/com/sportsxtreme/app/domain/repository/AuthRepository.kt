@@ -15,6 +15,7 @@ interface AuthRepository {
     fun currentUser(): User?
 
     suspend fun createEmailAccount(request: EmailSignupRequest): Resource<AuthSession>
+    suspend fun linkEmailPasswordToCurrentPhoneUser(name: String, email: String, password: String): Resource<User>
     suspend fun resendEmailVerification(): Resource<Unit>
     suspend fun sendEmailChangeVerification(newEmail: String): Resource<Unit>
     suspend fun checkEmailVerification(): Resource<Boolean>

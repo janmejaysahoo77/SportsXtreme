@@ -283,11 +283,6 @@ class AuthViewModel(
         val user = state.value.authenticatedUser ?: useCases.getCurrentUser() ?: return null
         val access = assertAccountAccess()
         if (access is Resource.Error) return Resource.Error(access.message ?: "This account cannot be used.")
-        if (!user.isEmailVerified && !user.isPhoneVerified) {
-            FirebaseAuth.getInstance().signOut()
-            _state.value = state.value.copy(authenticatedUser = null, pendingAuthSession = null)
-            return Resource.Error("Please verify your email before logging in.")
-        }
         _state.value = state.value.copy(
             authenticatedUser = user,
             emailVerificationStatus = if (user.isEmailVerified) EmailVerificationStatus.Verified else state.value.emailVerificationStatus
@@ -299,19 +294,19 @@ class AuthViewModel(
     suspend fun completePhoneSignup(
         name: String,
         email: String,
+        password: String,
         phoneNumber: String
     ): Resource<User> {
-        val currentUser = state.value.authenticatedUser
-            ?: useCases.getCurrentUser()
+        val currentUser = useCases.getCurrentUser()
             ?: return Resource.Error("Phone authentication session has expired. Please try again.")
-        return completeAuthentication(
-            currentUser.copy(
-                name = name,
-                email = email,
-                mobileNumber = phoneNumber,
-                isPhoneVerified = true
-            )
-        )
+        if (currentUser.mobileNumber != phoneNumber) {
+            return Resource.Error("The verified phone number does not match this signup session. Verify your phone again.")
+        }
+        return when (val linked = useCases.linkEmailPasswordToPhoneUser(name, email, password)) {
+            is Resource.Success -> completeAuthentication(linked.data ?: currentUser)
+            is Resource.Error -> linked
+            is Resource.Loading -> Resource.Loading()
+        }
     }
 
     suspend fun sendPhoneOtp(phoneNumber: String): Resource<PhoneAuthSession> {
@@ -556,7 +551,11 @@ class AuthViewModel(
                 _state.value = state.value.copy(
                     isLoading = false,
                     pendingAuthSession = result.data,
-                    emailVerificationStatus = EmailVerificationStatus.VerificationEmailSent,
+                    emailVerificationStatus = if (result.data?.user?.isEmailVerified == true) {
+                        EmailVerificationStatus.Verified
+                    } else {
+                        EmailVerificationStatus.Idle
+                    },
                     errorMessage = null
                 )
             }

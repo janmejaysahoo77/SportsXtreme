@@ -125,6 +125,9 @@ class MainActivity : ComponentActivity() {
     private var pendingOtpContact = ""
     private var otpSmsRetriever: OtpSmsRetriever? = null
     private var pendingPhoneSignupNumber: String? = null
+    private var emailSignupVerificationPending = false
+    private var pendingSignupEmail = ""
+    private var pendingSignupPassword = ""
     private var signupPhoneVerificationPending = false
     private var openMyCricketTeamsAfterInvite by mutableStateOf(false)
     private var openHostQuickScoringAfterReturn by mutableStateOf(false)
@@ -445,7 +448,12 @@ class MainActivity : ComponentActivity() {
             Screen.Signup -> AndroidView(
                 factory = { context ->
                     homeScreenView = null
-                    SignupScreenView(context, verifiedPhoneNumber = pendingPhoneSignupNumber)
+                    SignupScreenView(
+                        context,
+                        verifiedPhoneNumber = pendingPhoneSignupNumber,
+                        initialEmail = pendingSignupEmail,
+                        initialPassword = pendingSignupPassword
+                    )
                 }
             )
 
@@ -597,6 +605,7 @@ class MainActivity : ComponentActivity() {
         returnToHomeAfterAuthCancel = currentScreen == Screen.Home || returnToHomeAfterAuthCancel
         homeScreenView = null
         signupPhoneVerificationPending = false
+        emailSignupVerificationPending = false
         pendingPhoneSignupNumber = verifiedPhoneNumber
         currentScreen = Screen.Signup
         ensureComposeInitialized()
@@ -622,6 +631,26 @@ class MainActivity : ComponentActivity() {
         signupPhoneVerificationPending = forSignupCompletion
         currentScreen = Screen.PhoneAuth
         ensureComposeInitialized()
+    }
+
+    fun beginEmailSignupPhoneVerification(email: String, password: String) {
+        pendingSignupEmail = email
+        pendingSignupPassword = password
+        emailSignupVerificationPending = true
+        showPhoneAuthScreen(forSignupCompletion = true)
+    }
+
+    fun isEmailSignupVerificationPending(): Boolean = emailSignupVerificationPending
+
+    fun pendingEmailSignupCredentials(): Pair<String, String>? {
+        if (!emailSignupVerificationPending || pendingSignupEmail.isBlank() || pendingSignupPassword.isBlank()) return null
+        return pendingSignupEmail to pendingSignupPassword
+    }
+
+    fun clearEmailSignupDraft() {
+        pendingSignupEmail = ""
+        pendingSignupPassword = ""
+        emailSignupVerificationPending = false
     }
 
     fun isSignupPhoneVerificationPending(): Boolean = signupPhoneVerificationPending

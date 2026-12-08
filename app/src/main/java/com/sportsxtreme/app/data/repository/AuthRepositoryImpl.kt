@@ -69,6 +69,12 @@ class AuthRepositoryImpl(
         )
     }
 
+    override suspend fun linkEmailPasswordToCurrentPhoneUser(name: String, email: String, password: String): Resource<User> =
+        authDataSource.linkEmailPasswordToCurrentPhoneUser(name, email, password).fold(
+            onSuccess = { Resource.Success(it) },
+            onFailure = { Resource.Error(it.message ?: "Could not finish account setup") }
+        )
+
     override suspend fun resendEmailVerification(): Resource<Unit> {
         Log.d(TAG, "[AUTH] resendEmailVerification requested")
         val result = authDataSource.resendEmailVerification().toResource("Could not resend verification email")

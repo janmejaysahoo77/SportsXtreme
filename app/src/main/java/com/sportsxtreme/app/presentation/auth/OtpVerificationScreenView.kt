@@ -544,7 +544,9 @@ class OtpVerificationScreenView @JvmOverloads constructor(
                     Log.i("OTP_SYSTEM", "[UI] verifyOtp SUCCESS! isNewUser=${result.data}")
                     showMessage("Verification complete.")
                     val mainActivity = context as? MainActivity
-                    if (mainActivity?.isSignupPhoneVerificationPending() == true) {
+                    if (mainActivity?.isEmailSignupVerificationPending() == true) {
+                        finishEmailSignupAfterPhoneVerification(mainActivity)
+                    } else if (mainActivity?.isSignupPhoneVerificationPending() == true) {
                         mainActivity.showHomeScreen()
                     } else if (result.data == true) {
                         (context as? MainActivity)?.showSignupScreen(contact)
@@ -569,6 +571,25 @@ class OtpVerificationScreenView @JvmOverloads constructor(
         }
     }
 
+    private suspend fun finishEmailSignupAfterPhoneVerification(mainActivity: MainActivity) {
+        val credentials = mainActivity.pendingEmailSignupCredentials()
+        if (credentials == null) {
+            showError("Signup details expired. Please restart signup.")
+            return
+        }
+        val (email, password) = credentials
+        val name = email.substringBefore('@').replace(Regex("[._-]+"), " ").trim()
+            .ifBlank { "SportsXtreme Athlete" }
+        when (val result = authViewModel.completePhoneSignup(name, email, password, contact)) {
+            is Resource.Success -> {
+                mainActivity.clearEmailSignupDraft()
+                mainActivity.showSportSelectionScreen()
+            }
+            is Resource.Error -> showError(result.message ?: "Phone verified, but account setup failed. Please try again.")
+            is Resource.Loading -> Unit
+        }
+    }
+
     private fun verifyAutomaticallyIfReady(context: Context) {
         val autoVerified = authViewModel.state.value.pendingPhoneSession?.isAutoVerified == true
         Log.d("OTP_SYSTEM", "[UI] verifyAutomaticallyIfReady check: autoVerified=$autoVerified")
@@ -581,7 +602,9 @@ class OtpVerificationScreenView @JvmOverloads constructor(
                 is Resource.Success -> {
                     Log.i("OTP_SYSTEM", "[UI] verifyAutomaticallyIfReady SUCCESS! isNewUser=${result.data}")
                     val mainActivity = context as? MainActivity
-                    if (mainActivity?.isSignupPhoneVerificationPending() == true) {
+                    if (mainActivity?.isEmailSignupVerificationPending() == true) {
+                        finishEmailSignupAfterPhoneVerification(mainActivity)
+                    } else if (mainActivity?.isSignupPhoneVerificationPending() == true) {
                         mainActivity.showHomeScreen()
                     } else if (result.data == true) {
                         (context as? MainActivity)?.showSignupScreen(contact)

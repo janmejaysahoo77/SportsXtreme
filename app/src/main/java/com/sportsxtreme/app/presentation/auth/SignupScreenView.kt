@@ -63,7 +63,9 @@ import kotlinx.coroutines.launch
 class SignupScreenView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
-    private val verifiedPhoneNumber: String? = null
+    private val verifiedPhoneNumber: String? = null,
+    private val initialEmail: String = "",
+    private val initialPassword: String = ""
 ) : FrameLayout(context, attrs) {
 
     private val primaryFixed = Color.rgb(193, 255, 0)
@@ -129,6 +131,11 @@ class SignupScreenView @JvmOverloads constructor(
         }
         confirmPasswordInput = addField(content, "CONFIRM PASSWORD", "********", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply {
             transformationMethod = PasswordTransformationMethod.getInstance()
+        }
+        if (initialEmail.isNotBlank()) emailInput.setText(initialEmail)
+        if (initialPassword.isNotBlank()) {
+            passwordInput.setText(initialPassword)
+            confirmPasswordInput.setText(initialPassword)
         }
         val passwordWatcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -203,7 +210,7 @@ class SignupScreenView @JvmOverloads constructor(
         val container = FrameLayout(context)
         val button = TextView(context).apply {
             createAccountButton = this
-            text = context.getString(R.string.str_create_account)
+            text = if (verifiedPhoneNumber == null) "NEXT: VERIFY PHONE" else context.getString(R.string.str_create_account)
             gravity = Gravity.CENTER
             setTextColor(onPrimary)
             textSize = 14f
@@ -338,19 +345,17 @@ class SignupScreenView @JvmOverloads constructor(
 
         setLoading(true)
         signupScope.launch {
-            val result = if (verifiedPhoneNumber != null) {
-                authViewModel.completePhoneSignup(name, email, phoneNumber)
-            } else {
-                authViewModel.createEmailAccount(name, email, password, phoneNumber)
+            if (verifiedPhoneNumber == null) {
+                (context as? MainActivity)?.beginEmailSignupPhoneVerification(email, password)
+                setLoading(false)
+                return@launch
             }
+            val result = authViewModel.completePhoneSignup(name, email, password, phoneNumber)
             when (result) {
                 is Resource.Success -> {
                     showError(null)
-                    if (verifiedPhoneNumber != null) {
-                        (context as? MainActivity)?.showSportSelectionScreen()
-                    } else {
-                        (context as? MainActivity)?.showPhoneAuthScreen(forSignupCompletion = true)
-                    }
+                    (context as? MainActivity)?.clearEmailSignupDraft()
+                    (context as? MainActivity)?.showSportSelectionScreen()
                 }
                 is Resource.Error -> {
                     showError(result.message ?: "Signup failed")
@@ -430,10 +435,15 @@ class SignupScreenView @JvmOverloads constructor(
     private fun setLoading(loading: Boolean, googleLoading: Boolean = false) {
         isSignupLoading = loading
         refreshCreateAccountButton()
-        createAccountButton.text = if (loading) "CREATING..." else context.getString(R.string.str_create_account)
+        createAccountButton.text = when {
+            loading && verifiedPhoneNumber == null -> "CONTINUING..."
+            loading -> "CREATING..."
+            verifiedPhoneNumber == null -> "NEXT: VERIFY PHONE"
+            else -> context.getString(R.string.str_create_account)
+        }
         (createAccountButton.parent as? ViewGroup)?.findViewWithTag<View>("auth_loading_spinner")?.visibility = if (loading) View.VISIBLE else View.GONE
         if (googleLoading) {
-            createAccountButton.text = context.getString(R.string.str_create_account)
+            createAccountButton.text = if (verifiedPhoneNumber == null) "NEXT: VERIFY PHONE" else context.getString(R.string.str_create_account)
         }
         if (::googleSignupButton.isInitialized) {
             googleSignupButton.isEnabled = !loading && consentCheckBox.isChecked
