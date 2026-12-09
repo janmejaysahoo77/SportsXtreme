@@ -88,6 +88,7 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class StartMatchActivity : ComponentActivity() {
+    private var isOpeningNextPage by mutableStateOf(false)
     @Inject lateinit var matchUseCases: MatchUseCases
     @Inject lateinit var tournamentRepository: TournamentRepository
     private val viewModel: StartMatchViewModel by viewModels {
@@ -186,7 +187,6 @@ class StartMatchActivity : ComponentActivity() {
         val resolvedInitialMatchId = scheduleMatchId
         setContent {
             val uiState by viewModel.uiState.collectAsState()
-            var isOpeningNextPage by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 viewModel.events.collect { event ->
                     when (event) {
@@ -308,6 +308,11 @@ class StartMatchActivity : ComponentActivity() {
                 tournaments = hostTournaments.value
             )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isOpeningNextPage = false
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

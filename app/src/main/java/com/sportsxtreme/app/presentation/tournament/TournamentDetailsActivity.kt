@@ -115,7 +115,11 @@ class TournamentDetailsActivity : ComponentActivity() {
                             if (matchId.isNotBlank()) {
                                 when (val result = matchUseCases.updateMatchSettings(
                                     matchId = matchId,
-                                    format = MatchFormat.T20,
+                                    format = when (overs) {
+                                        20 -> MatchFormat.T20
+                                        10 -> MatchFormat.T10
+                                        else -> MatchFormat.LIMITED_OVERS
+                                    },
                                     ballType = ballType,
                                     overs = overs,
                                     maxOversPerBowler = maxOversPerBowler
@@ -390,6 +394,7 @@ private fun TournamentDetailsScreen(
         Box(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, TournamentDetailsBg, TournamentDetailsBg)))
+                .navigationBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 14.dp)
         ) {
             Row(
