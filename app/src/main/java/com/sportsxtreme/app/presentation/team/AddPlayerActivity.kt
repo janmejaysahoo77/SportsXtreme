@@ -55,7 +55,7 @@ class AddPlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val teamName = intent.getStringExtra(ManagePlayersInsideTeamActivity.EXTRA_TEAM_NAME).orEmpty().ifBlank { "Balia Gang" }
@@ -176,7 +176,7 @@ private fun AddPlayerScreen(
 
 @Composable
 private fun TopBar(teamName: String, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(72.dp).background(Color(0xCC08111C)).border(.5.dp, Color(0xFF17263A)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(Color(0xCC08111C)).border(.5.dp, Color(0xFF17263A)).statusBarsPadding().height(72.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(SurfaceRaised).border(1.dp, StrokeColor, RoundedCornerShape(12.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) { BackIcon(Modifier.size(20.dp), Primary) }
         Column(Modifier.padding(start = 13.dp).weight(1f)) {
             Text("ADD PLAYERS", color = Primary, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
@@ -211,7 +211,7 @@ private fun InviteCard(
 
 @Composable
 private fun MethodCard(modifier: Modifier, title: String, subtitle: String, icon: @Composable () -> Unit, onClick: () -> Unit) {
-    Row(modifier.fillMaxWidth().height(86.dp).clip(RoundedCornerShape(16.dp)).background(Surface).border(1.dp, StrokeColor, RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().heightIn(min = 86.dp).clip(RoundedCornerShape(16.dp)).background(Surface).border(1.dp, StrokeColor, RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         MethodIcon(false, icon)
         Column(Modifier.padding(start = 13.dp).weight(1f)) {
             Text(title, color = Primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -251,7 +251,7 @@ private fun ShareButton(
 private fun InfoCard(modifier: Modifier) {
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF0A1725)).border(1.dp, Color(0xFF1E3B58), RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(32.dp).background(Color(0xFF173553), CircleShape), contentAlignment = Alignment.Center) { InfoIcon(Modifier.size(17.dp), Color(0xFF9CCEFF)) }
-        Column(Modifier.padding(start = 11.dp)) {
+        Column(Modifier.padding(start = 11.dp).weight(1f)) {
             Text("Invite your squad", color = Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text("Players can be added via invite link, mobile number, or QR code.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 2.dp))
         }
@@ -260,7 +260,7 @@ private fun InfoCard(modifier: Modifier) {
 
 @Composable
 private fun ContinueButton(onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().background(Color(0xF2070E18)).border(.5.dp, Color(0xFF17263A)).padding(horizontal = 20.dp, vertical = 14.dp)) {
+    Box(Modifier.fillMaxWidth().background(Color(0xF2070E18)).border(.5.dp, Color(0xFF17263A)).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
         Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(15.dp)).background(Accent).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Text("CONTINUE", color = Color(0xFF10170B), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp) }
     }
 }

@@ -40,6 +40,7 @@ import com.sportsxtreme.app.common.WindowInsetsUtils
 import com.sportsxtreme.app.data.di.AuthDependencies
 import com.sportsxtreme.app.presentation.components.AuthBackgroundView
 import com.sportsxtreme.app.presentation.phoneAuth.Country
+import com.sportsxtreme.app.presentation.profile.InitialPofilePageActivity
 import com.google.android.gms.auth.api.phone.SmsRetriever
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
@@ -67,6 +68,7 @@ class OtpVerificationScreenView @JvmOverloads constructor(
     private val otpScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var resendCount = 0
     private var isVerifying = false
+    private var navigationScheduled = false
     private var isSmsReceiverRegistered = false
     private var isDistributingOtp = false
 
@@ -239,7 +241,7 @@ class OtpVerificationScreenView @JvmOverloads constructor(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(22), dp(16), dp(22), dp(28))
-            WindowInsetsUtils.applySystemBarsPadding(this, applyBottom = false)
+            WindowInsetsUtils.applySystemBarsPadding(this)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -517,10 +519,9 @@ class OtpVerificationScreenView @JvmOverloads constructor(
             setOnClickListener {
                 val mainActivity = context as? MainActivity
                 if (mainActivity != null) {
-                    mainActivity.showPhoneAuthScreen(
-                        forSignupCompletion = mainActivity.isSignupPhoneVerificationPending()
-                    )
+                    mainActivity.showPhoneAuthScreen()
                 } else {
+                    context.startActivity(Intent(context, PhoneNumberActivity::class.java))
                     (context as? Activity)?.finish()
                 }
             }
@@ -543,14 +544,7 @@ class OtpVerificationScreenView @JvmOverloads constructor(
                 is Resource.Success -> {
                     Log.i("OTP_SYSTEM", "[UI] verifyOtp SUCCESS! isNewUser=${result.data}")
                     showMessage("Verification complete.")
-                    val mainActivity = context as? MainActivity
-                    if (mainActivity?.isSignupPhoneVerificationPending() == true) {
-                        mainActivity.showHomeScreen()
-                    } else if (result.data == true) {
-                        (context as? MainActivity)?.showSignupScreen(contact)
-                    } else {
-                        navigateAfterVerification(context)
-                    }
+                    navigateAfterVerification(context, result.data == true)
                 }
                 is Resource.Error -> {
                     Log.e("OTP_SYSTEM", "[UI] verifyOtp FAILED: ${result.message}")
@@ -580,14 +574,7 @@ class OtpVerificationScreenView @JvmOverloads constructor(
             when (val result = authViewModel.verifyPhoneOtp("")) {
                 is Resource.Success -> {
                     Log.i("OTP_SYSTEM", "[UI] verifyAutomaticallyIfReady SUCCESS! isNewUser=${result.data}")
-                    val mainActivity = context as? MainActivity
-                    if (mainActivity?.isSignupPhoneVerificationPending() == true) {
-                        mainActivity.showHomeScreen()
-                    } else if (result.data == true) {
-                        (context as? MainActivity)?.showSignupScreen(contact)
-                    } else {
-                        navigateAfterVerification(context)
-                    }
+                    navigateAfterVerification(context, result.data == true)
                 }
                 is Resource.Error -> {
                     Log.e("OTP_SYSTEM", "[UI] verifyAutomaticallyIfReady FAILED: ${result.message}")
@@ -626,25 +613,27 @@ class OtpVerificationScreenView @JvmOverloads constructor(
             setVerifying(false)
             }
         }
-        when (val host = context) {
-            is MainActivity -> host.startOtpSmsListening(requestResend)
-            is PhooneNumberAfterGoogleLogin -> host.startOtpSmsListening(requestResend)
-            else -> requestResend()
-        }
+        (context as? OtpVerificationActivity)?.startOtpSmsListening(requestResend) ?: requestResend()
     }
 
-    private fun navigateAfterVerification(context: Context) {
+    private fun navigateAfterVerification(context: Context, isNewUser: Boolean) {
+        if (navigationScheduled) return
+        navigationScheduled = true
+        val uid = authViewModel.state.value.authenticatedUser?.id
+        if (uid != null && (isNewUser || GuestExperiencePreferences.isPhoneSignupPending(context, uid))) {
+            GuestExperiencePreferences.setInitialProfilePending(context, uid, true)
+            GuestExperiencePreferences.clearPhoneSignupPending(context, uid)
+        }
         postDelayed({
-            val mainActivity = context as? MainActivity
-            if (mainActivity != null) {
-                mainActivity.showSportSelectionScreen()
+            val destination = if (uid != null && GuestExperiencePreferences.isInitialProfilePending(context, uid)) {
+                Intent(context, InitialPofilePageActivity::class.java)
             } else {
-                context.startActivity(
-                    Intent(context, MainActivity::class.java)
-                        .putExtra(MainActivity.EXTRA_START_DESTINATION, MainActivity.DESTINATION_SPORT_SELECTION)
-                )
-                (context as? Activity)?.finish()
+                Intent(context, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
             }
+            context.startActivity(destination)
+            (context as? Activity)?.finish()
         }, 420L)
     }
 

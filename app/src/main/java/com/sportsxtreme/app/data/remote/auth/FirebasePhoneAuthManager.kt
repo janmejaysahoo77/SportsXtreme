@@ -52,16 +52,10 @@ class FirebasePhoneAuthManager(
 
         // Check if session was already auto-verified by Firebase
         activeAutoVerifiedSession?.let { autoSession ->
-            if (autoSession.isAutoVerified) {
+            if (autoSession.isAutoVerified && autoSession.verificationId == verificationId) {
                 Log.i(TAG, "[OTP_SYSTEM] verifyOtp called but session is already auto-verified. Returning success.")
                 return Result.success(autoSession.isNewUser)
             }
-        }
-
-        val currentUser = firebaseAuth.currentUser
-        if (currentUser != null && !currentUser.phoneNumber.isNullOrBlank()) {
-            Log.i(TAG, "[OTP_SYSTEM] User is already authenticated with phone: ${currentUser.phoneNumber}")
-            return Result.success(false)
         }
 
         if (verificationId.isBlank()) {
@@ -251,15 +245,17 @@ class FirebasePhoneAuthManager(
                 onResult(Result.success(isNew))
             }.addOnFailureListener { exception ->
                 if (exception is FirebaseAuthUserCollisionException) {
-                    Log.w(TAG, "[OTP_SYSTEM] Phone number is already linked to another account. Falling back to signInWithCredential.")
-                    firebaseAuth.signInWithCredential(credential).addOnSuccessListener { signInResult ->
-                        val isNew = signInResult.additionalUserInfo?.isNewUser == true
-                        Log.i(TAG, "[OTP_SYSTEM] Phone fallback signInWithCredential SUCCESS! UID=${firebaseAuth.currentUser?.uid}")
-                        onResult(Result.success(isNew))
-                    }.addOnFailureListener { signInException ->
-                        Log.e(TAG, "[OTP_SYSTEM] Phone fallback signInWithCredential FAILED: ${signInException.message}")
-                        onResult(Result.failure(mapFirebasePhoneException(signInException)))
-                    }
+                    Log.i(TAG, "[OTP_SYSTEM] Phone number belongs to an existing account; signing into that account to preserve its UID.")
+                    firebaseAuth.signInWithCredential(credential)
+                        .addOnSuccessListener { taskResult ->
+                            val isNew = taskResult.additionalUserInfo?.isNewUser == true
+                            Log.i(TAG, "[OTP_SYSTEM] Existing phone account sign-in SUCCESS! isNewUser=$isNew, UID=${firebaseAuth.currentUser?.uid}")
+                            onResult(Result.success(isNew))
+                        }
+                        .addOnFailureListener { signInError ->
+                            Log.e(TAG, "[OTP_SYSTEM] Existing phone account sign-in FAILED: ${signInError.message}", signInError)
+                            onResult(Result.failure(mapFirebasePhoneException(signInError)))
+                        }
                 } else {
                     Log.e(TAG, "[OTP_SYSTEM] Phone credential link FAILED: ${exception.message}", exception)
                     onResult(Result.failure(mapFirebasePhoneException(exception)))

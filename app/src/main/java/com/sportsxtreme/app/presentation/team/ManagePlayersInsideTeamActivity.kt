@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -38,7 +39,7 @@ class ManagePlayersInsideTeamActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = leaveManagePlayers(returnToHomeAfterBack)
         })
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.rgb(2, 10, 20)
         window.navigationBarColor = android.graphics.Color.rgb(2, 10, 20)
         setContent {
@@ -96,7 +97,7 @@ private fun ManagePlayersScreen(teamName: String, onBack: () -> Unit, onProfile:
                     )
                 }
         ) {
-          Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+          Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -171,20 +172,24 @@ private fun ManagePlayersScreen(teamName: String, onBack: () -> Unit, onProfile:
     @Composable
     private fun TeamSummary(teamName: String) {
         Row(
-            Modifier.fillMaxWidth().padding(top = 18.dp).height(99.dp)
+                Modifier.fillMaxWidth().padding(top = 18.dp).defaultMinSize(minHeight = 88.dp).padding(vertical = 8.dp)
                 .border(1.dp, Color(0xFF7B9634), RoundedCornerShape(10.dp))
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(66.dp).border(2.dp, ManageAccent, RoundedCornerShape(24.dp)),
+                Modifier.size(52.dp).border(2.dp, ManageAccent, RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center
             ) { Text("ϟ", color = ManageAccent, fontSize = 38.sp, fontWeight = FontWeight.Black) }
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(teamName, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                Text(teamName, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text("NEW TEAM", color = ManageAccent, fontSize = 14.sp, fontWeight = FontWeight.Black)
             }
-            Stat("0", "PLAYERS"); Stat("0", "ADMIN"); Stat("0", "CAPTAIN")
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Stat("0", "PLAYERS", Modifier.weight(1f))
+                Stat("0", "ADMIN", Modifier.weight(1f))
+                Stat("0", "CAPTAIN", Modifier.weight(1f))
+            }
         }
     }
 
@@ -200,14 +205,16 @@ private fun ManagePlayersScreen(teamName: String, onBack: () -> Unit, onProfile:
     }
 
     @Composable
-    private fun Stat(number: String, label: String) = Column(
-        Modifier.padding(start = 9.dp),
+    private fun Stat(number: String, label: String, modifier: Modifier = Modifier) = Column(
+        modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(number, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold); Text(
         label,
         color = ManageMuted,
-        fontSize = 7.sp
+        fontSize = 7.sp,
+        maxLines = 1,
+        softWrap = false
     )
     }
 

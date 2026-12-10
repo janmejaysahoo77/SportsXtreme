@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -88,7 +90,7 @@ class QuickScoringActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
 
@@ -228,7 +230,7 @@ private fun QuickScoringScreen(
             drawCircle(Color(0x182D5414), size.width * .58f, Offset(size.width * .05f, size.height * .72f))
         }
     ) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().height(60.dp).background(QuickPanel).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -242,7 +244,7 @@ private fun QuickScoringScreen(
                 }
             }
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp),
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text("PICK UP WHERE YOU LEFT OFF", color = QuickAccent, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
@@ -253,7 +255,7 @@ private fun QuickScoringScreen(
                         onSignup = {
                             context.startActivity(
                                 Intent(context, MainActivity::class.java)
-                                    .putExtra(MainActivity.EXTRA_FORCE_SIGNUP, true)
+                                    .putExtra(MainActivity.EXTRA_REQUIRE_PHONE_AUTH, true)
                             )
                         }
                     )

@@ -121,7 +121,9 @@ class LiveMatchesSectionView @JvmOverloads constructor(
         // Skeleton shimmer container shown while loading.
         skeletonContainer = LinearLayout(context).apply {
             orientation = HORIZONTAL
-            visibility = View.GONE
+            // Render the initial loading state immediately; the StateFlow collector
+            // will replace it as soon as cached or remote data arrives.
+            visibility = View.VISIBLE
             clipToPadding = false
             setPadding(0, 0, dp(12), 0)
 

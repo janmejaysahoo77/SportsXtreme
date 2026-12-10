@@ -2,6 +2,7 @@ package com.sportsxtreme.app.domain.usecase
 
 data class AuthUseCases(
     val createEmailAccount: CreateEmailAccountUseCase,
+    val linkEmailPasswordToPhoneUser: LinkEmailPasswordToPhoneUserUseCase,
     val resendEmailVerification: ResendEmailVerificationUseCase,
     val sendEmailChangeVerification: SendEmailChangeVerificationUseCase,
     val checkEmailVerification: CheckEmailVerificationUseCase,

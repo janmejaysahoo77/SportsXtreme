@@ -29,8 +29,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -70,7 +72,7 @@ class LeagueTournamentFlowActivity : ComponentActivity() {
     private val viewModel: TournamentFlowViewModel by viewModels()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val tournamentId = intent.getStringExtra(EXTRA_TOURNAMENT_ID).orEmpty()
@@ -128,7 +130,9 @@ private fun LeagueTournamentFlowScreen(onBack: () -> Unit, viewModel: Tournament
             FlowTopBar(onBack)
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -172,8 +176,9 @@ private fun FlowTopBar(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
             .background(FlowPanel)
+            .statusBarsPadding()
+            .height(56.dp)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -242,7 +247,7 @@ private fun TournamentHeaderCard(tournament: com.sportsxtreme.app.domain.model.T
                 .background(FlowAccent)
         )
         Column(modifier = Modifier.padding(start = 13.dp).weight(1f)) {
-            Text(tournament?.name?.ifBlank { "Tournament" } ?: "Loading tournament...", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            Text(tournament?.name?.ifBlank { "Tournament" } ?: "Loading tournament...", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(
                 modifier = Modifier
                     .padding(top = 5.dp)
@@ -254,12 +259,12 @@ private fun TournamentHeaderCard(tournament: com.sportsxtreme.app.domain.model.T
             }
             Row(
                 modifier = Modifier.padding(top = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(17.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HeaderMetric(tournament?.city?.ifBlank { "Location" } ?: "Location", FlowGlyph.PIN)
-                HeaderMetric("${tournament?.requirements?.numberOfTeams?.ifBlank { "-" } ?: "-"}\nTeams", FlowGlyph.TEAMS)
-                HeaderMetric(tournament?.requirements?.tournamentFormat?.uppercase() ?: "TOURNAMENT", FlowGlyph.TROPHY)
+                HeaderMetric(tournament?.city?.ifBlank { "Location" } ?: "Location", FlowGlyph.PIN, Modifier.weight(1f))
+                HeaderMetric("${tournament?.requirements?.numberOfTeams?.ifBlank { "-" } ?: "-"} Teams", FlowGlyph.TEAMS, Modifier.weight(1f))
+                HeaderMetric(tournament?.requirements?.tournamentFormat?.uppercase() ?: "TOURNAMENT", FlowGlyph.TROPHY, Modifier.weight(1f))
             }
         }
         Box(
@@ -278,10 +283,10 @@ private fun TournamentHeaderCard(tournament: com.sportsxtreme.app.domain.model.T
 }
 
 @Composable
-private fun HeaderMetric(text: String, glyph: FlowGlyph) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun HeaderMetric(text: String, glyph: FlowGlyph, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         FlowGlyphIcon(glyph, Modifier.size(12.dp), FlowAccent)
-        Text(text, color = Color.White, fontSize = 10.sp, lineHeight = 10.5.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 5.dp))
+        Text(text, color = Color.White, fontSize = 10.sp, lineHeight = 10.5.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 5.dp).weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -371,7 +376,7 @@ private fun StageCard(
         }
         Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 badge?.let { StageBadge(it) }
             }
             Text(

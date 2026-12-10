@@ -14,6 +14,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.WindowCompat
+import com.sportsxtreme.app.common.WindowInsetsUtils
 
 /** Displays SportsXtreme website pages from the navigation drawer. */
 class WebPageActivity : Activity() {
@@ -21,6 +23,7 @@ class WebPageActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val pageUrl = intent.getStringExtra(EXTRA_URL) ?: run {
             finish()
@@ -30,6 +33,7 @@ class WebPageActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(6, 18, 34))
+            WindowInsetsUtils.applySystemBarsPadding(this)
         }
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL

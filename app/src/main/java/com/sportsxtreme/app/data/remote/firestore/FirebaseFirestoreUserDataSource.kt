@@ -15,12 +15,16 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.tasks.await
 
 class FirebaseFirestoreUserDataSource(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 ) : FirestoreUserDataSource {
     override suspend fun createOrUpdateUser(profile: PendingUserProfile): Result<User> {
+        if (!hasRegisteredMatchingFirebaseAuthUser(profile.id)) {
+            return Result.failure(IllegalStateException("A matching Firebase Authentication user is required before writing a Firestore profile."))
+        }
         return suspendCancellableCoroutine { continuation ->
             val document = firestore.collection(USERS_COLLECTION).document(profile.id)
             val publicPayload = mutableMapOf<String, Any?>(
@@ -94,6 +98,9 @@ class FirebaseFirestoreUserDataSource(
     }
 
     override suspend fun updateUserProfileStats(stats: UserProfileStats): Result<UserProfileStats> {
+        if (!hasMatchingFirebaseAuthUser(stats.userId)) {
+            return Result.failure(IllegalStateException("A matching Firebase Authentication user is required before writing user data."))
+        }
         return suspendCancellableCoroutine { continuation ->
             userDocument(stats.userId)
                 .collection(STATS_COLLECTION)
@@ -124,6 +131,9 @@ class FirebaseFirestoreUserDataSource(
     }
 
     override suspend fun updateUserProfileSettings(settings: UserProfileSettings): Result<UserProfileSettings> {
+        if (!hasMatchingFirebaseAuthUser(settings.userId)) {
+            return Result.failure(IllegalStateException("A matching Firebase Authentication user is required before writing user data."))
+        }
         return suspendCancellableCoroutine { continuation ->
             userDocument(settings.userId)
                 .collection(SETTINGS_COLLECTION)
@@ -178,6 +188,20 @@ class FirebaseFirestoreUserDataSource(
     }
 
     private fun userDocument(userId: String) = firestore.collection(USERS_COLLECTION).document(userId)
+
+    private fun hasMatchingFirebaseAuthUser(userId: String): Boolean =
+        userId.isNotBlank() && auth.currentUser?.uid == userId
+
+    private suspend fun hasRegisteredMatchingFirebaseAuthUser(userId: String): Boolean {
+        val currentUser = auth.currentUser ?: return false
+        if (userId.isBlank() || currentUser.uid != userId) return false
+        return try {
+            currentUser.reload().await()
+            auth.currentUser?.uid == userId
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     override suspend fun getUserProfile(userId: String): Result<UserProfile> {
         return suspendCancellableCoroutine { continuation ->
@@ -253,6 +277,9 @@ class FirebaseFirestoreUserDataSource(
     }
 
     override suspend fun updateUserProfile(profile: UserProfile): Result<UserProfile> {
+        if (!hasRegisteredMatchingFirebaseAuthUser(profile.id)) {
+            return Result.failure(IllegalStateException("A matching Firebase Authentication user is required before writing a Firestore profile."))
+        }
         return suspendCancellableCoroutine { continuation ->
             val publicPayload = profile.toFirestorePayload() + mapOf(
                 "updatedAt" to FieldValue.serverTimestamp()

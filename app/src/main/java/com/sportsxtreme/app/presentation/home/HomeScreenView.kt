@@ -37,6 +37,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import android.text.SpannableString
@@ -136,6 +138,17 @@ class HomeScreenView @JvmOverloads constructor(
     private val startInQuickScoringTab: Boolean = false,
     sharedPostId: String? = null
 ) : FrameLayout(context, attrs) {
+
+    private var offlineMessageView: TextView? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    private fun updateOfflineBanner(manager: ConnectivityManager) {
+        val network = manager.activeNetwork
+        val capabilities = network?.let(manager::getNetworkCapabilities)
+        val online = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        offlineMessageView?.visibility = if (online) View.GONE else View.VISIBLE
+    }
 
     enum class TopMode { SPORTS, MEDIA, CART }
 
@@ -302,12 +315,12 @@ class HomeScreenView @JvmOverloads constructor(
                 }
                 addView(dialogButton("Login") {
                     dialog.dismiss()
-                    (context as? MainActivity)?.showLoginScreen()
+                    (context as? MainActivity)?.showPhoneAuthScreen()
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(dialogButton("Cancel") { dialog.dismiss() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(dialogButton("Sign up") {
                     dialog.dismiss()
-                    (context as? MainActivity)?.showSignupScreen()
+                    (context as? MainActivity)?.showPhoneAuthScreen()
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
@@ -484,6 +497,13 @@ class HomeScreenView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        val callback = networkCallback
+        if (callback != null) {
+            val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            runCatching { manager?.unregisterNetworkCallback(callback) }
+            networkCallback = null
+        }
+        offlineMessageView = null
         drawerProfilePhotoListener?.remove()
         drawerProfilePhotoListener = null
         super.onDetachedFromWindow()
@@ -491,6 +511,33 @@ class HomeScreenView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        if (manager != null && networkCallback == null) {
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    post { offlineMessageView?.visibility = View.GONE }
+                }
+
+                override fun onLost(network: android.net.Network) {
+                    post { updateOfflineBanner(manager) }
+                }
+
+                override fun onCapabilitiesChanged(network: android.net.Network, capabilities: NetworkCapabilities) {
+                    post {
+                        val online = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                        offlineMessageView?.visibility = if (online) View.GONE else View.VISIBLE
+                    }
+                }
+            }
+            try {
+                manager.registerDefaultNetworkCallback(callback)
+                networkCallback = callback
+                updateOfflineBanner(manager)
+            } catch (error: Exception) {
+                Log.w("HomeScreenView", "Unable to monitor network connectivity", error)
+            }
+        }
         refreshDrawerProfilePhoto()
     }
 
@@ -560,7 +607,7 @@ class HomeScreenView @JvmOverloads constructor(
                                 setPadding(dp(10), 0, dp(10), 0)
                                 setOnClickListener {
                                     drawerLayout.closeDrawer(GravityCompat.START)
-                                    (context as? MainActivity)?.showSignupScreen()
+                                    (context as? MainActivity)?.showPhoneAuthScreen()
                                         ?: Toast.makeText(context, "Open sign up to create an account", Toast.LENGTH_SHORT).show()
                                 }
                             },
@@ -785,7 +832,7 @@ class HomeScreenView @JvmOverloads constructor(
                 setOnClickListener {
                     drawerLayout.closeDrawer(GravityCompat.START)
                     when (action) {
-                        DrawerAction.GO_TO_CLUB -> Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show()
+                        DrawerAction.GO_TO_CLUB -> context.startActivity(Intent(context, ClubLandingActivity::class.java))
                         DrawerAction.ADD_TOURNAMENT -> requireSignIn(context, "Login or sign up to register a tournament or series") {
                             context.startActivity(Intent(context, TournamentRegistrationActivity::class.java))
                         }
@@ -1293,6 +1340,22 @@ class HomeScreenView @JvmOverloads constructor(
 
             addView(topBar(context), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
+            val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val activeNetwork = connectivity?.activeNetwork
+            val capabilities = activeNetwork?.let { network -> connectivity?.getNetworkCapabilities(network) }
+            val hasInternet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            val offlineMessage = TextView(context).apply {
+                text = "No Internet Connection"
+                setTextColor(Color.RED)
+                textSize = 15f
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                visibility = if (hasInternet) View.GONE else View.VISIBLE
+            }
+            offlineMessageView = offlineMessage
+            addView(offlineMessage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
             val scroll = HomeScrollView(context).apply {
                 clipToPadding = false
                 setPadding(0, 0, 0, dp(12))
@@ -1479,7 +1542,7 @@ class HomeScreenView @JvmOverloads constructor(
                                     GuestAccessCard(
                                         title = "Your tournaments",
                                         detail = "Login or sign up to see all your tournaments.",
-                                        onSignup = { (context as? MainActivity)?.showSignupScreen() }
+                                        onSignup = { (context as? MainActivity)?.showPhoneAuthScreen() }
                                     )
                                 }
                             }
@@ -1513,7 +1576,7 @@ class HomeScreenView @JvmOverloads constructor(
                                         GuestAccessCard(
                                             title = "Quick Scoring",
                                             detail = "Login or sign up to start quick scoring.",
-                                            onSignup = { (context as? MainActivity)?.showSignupScreen() }
+                                            onSignup = { (context as? MainActivity)?.showPhoneAuthScreen() }
                                         )
                                     }
                                 }, blockParams(top = 18))
@@ -1539,8 +1602,7 @@ class HomeScreenView @JvmOverloads constructor(
                             val tabButtons = listOf(hostTabButton, yourTournamentTabButton, quickScoringTabButton)
                             val outgoing = tabContents[selectedHostTab]
                             val incoming = tabContents[targetTab]
-                            val slideDistance = width.toFloat().takeIf { it > 0f }
-                                ?: resources.displayMetrics.widthPixels.toFloat()
+                            val slideDistance = width.toFloat()
                             val moveForward = targetTab > selectedHostTab
 
                             selectedHostTab = targetTab
@@ -3040,10 +3102,12 @@ class HomeScreenView @JvmOverloads constructor(
         }
         private val autoAdvanceHandler = Handler(Looper.getMainLooper())
         private val dotViews = mutableListOf<View>()
+        private val bannerCards = mutableListOf<View>()
         private var bannerListener: ListenerRegistration? = null
         private var bannerCount = 0
         private var currentBannerIndex = 0
         private var pageStridePx = 0
+        private var bannerCardWidth = 0
         private lateinit var bannerScroller: HorizontalScrollView
         private val bannerSkeleton = FrameLayout(context).apply {
             background = GradientDrawable().apply {
@@ -3137,9 +3201,8 @@ class HomeScreenView @JvmOverloads constructor(
                             imageValue?.let { Triple(document.id, it, targetUrl) }
                         }
                     bannerStrip.removeAllViews()
-                    val screenWidth = context.resources.displayMetrics.widthPixels
-                    val availableWidth = (screenWidth - dp(28)).coerceAtLeast(dp(280))
-                    val cardWidth = availableWidth
+                    val cardWidth = width.coerceAtLeast(dp(1))
+                    bannerCardWidth = cardWidth
                     val cardHeight = cardWidth * 9 / 16
                     pageStridePx = cardWidth + dp(10)
                     bannerCount = banners.size
@@ -3147,6 +3210,7 @@ class HomeScreenView @JvmOverloads constructor(
                     autoAdvanceHandler.removeCallbacks(autoAdvance)
                     bannerDots.removeAllViews()
                     dotViews.clear()
+                    bannerCards.clear()
                     banners.forEachIndexed { index, (bannerId, imageValue, targetUrl) ->
                         val card = FrameLayout(context).apply {
                             background = GradientDrawable().apply {
@@ -3189,6 +3253,7 @@ class HomeScreenView @JvmOverloads constructor(
                                 }
                             }
                         }
+                        bannerCards += card
                         bannerStrip.addView(card, LayoutParams(cardWidth, cardHeight).apply {
                             if (index > 0) leftMargin = dp(10)
                         })
@@ -3219,6 +3284,25 @@ class HomeScreenView @JvmOverloads constructor(
                     bannerDots.visibility = if (banners.size > 1) VISIBLE else GONE
                     visibility = if (banners.isEmpty()) GONE else VISIBLE
                 }
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            if (w <= 0 || w == bannerCardWidth) return
+
+            bannerCardWidth = w
+            pageStridePx = bannerCardWidth + dp(10)
+            val cardHeight = bannerCardWidth * 9 / 16
+            bannerCards.forEach { card ->
+                (card.layoutParams as? LayoutParams)?.let { params ->
+                    params.width = bannerCardWidth
+                    params.height = cardHeight
+                    card.layoutParams = params
+                }
+            }
+            if (bannerCount > 0) {
+                bannerScroller.scrollTo(currentBannerIndex * pageStridePx, 0)
+            }
         }
 
         private fun setSelectedBanner(index: Int) {

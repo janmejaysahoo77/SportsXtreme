@@ -41,14 +41,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,7 +112,7 @@ class SelectPlayingTeamsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val isTournamentScheduleFlow = intent.getBooleanExtra(EXTRA_TOURNAMENT_SCHEDULE_FLOW, false)
@@ -305,6 +308,7 @@ class SelectPlayingTeamsActivity : ComponentActivity() {
         }
         launcher.launch(Intent(this, RegisteredTeamsOfATournament::class.java)
             .putExtra(EXTRA_TOURNAMENT_ID, tournamentId)
+            .putExtra(EXTRA_MATCH_ID, intent.getStringExtra(EXTRA_MATCH_ID))
             .putExtra(EXTRA_TEAM_SLOT, slot)
             .putExtra(EXTRA_OTHER_TEAM_ID, if (slot == "A") teamB?.id else teamA?.id)
             .putExtra(EXTRA_TEAM_A_ID, teamA?.id)
@@ -407,7 +411,9 @@ private fun SelectPlayingTeamsScreen(
         TeamsTopBar(onBack)
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -446,7 +452,6 @@ private fun SelectPlayingTeamsScreen(
                 )
             }
             MatchPreviewCard(teamA = displayedTeamA, teamB = displayedTeamB, modifier = Modifier.padding(top = 39.dp))
-            Spacer(Modifier.height(100.dp))
         }
     }
 }
@@ -456,8 +461,9 @@ private fun TeamsTopBar(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(45.dp)
             .background(TeamsPanel)
+            .statusBarsPadding()
+            .height(45.dp)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -599,7 +605,7 @@ private fun MatchPreviewCard(teamA: SelectedTeam?, teamB: SelectedTeam?, modifie
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(142.dp)
+            .defaultMinSize(minHeight = 142.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(Color(0xFF07101A))
             .border(1.dp, Color(0xFF3E4B2A), RoundedCornerShape(12.dp))
@@ -626,7 +632,9 @@ private fun MatchPreviewCard(teamA: SelectedTeam?, teamB: SelectedTeam?, modifie
             fontSize = 9.sp,
             lineHeight = 12.sp,
             fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

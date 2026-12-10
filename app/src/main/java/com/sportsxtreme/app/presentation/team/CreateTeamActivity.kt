@@ -71,12 +71,12 @@ class CreateTeamActivity : ComponentActivity() {
     private var isSavingTeam by mutableStateOf(false)
 
     private fun showGuestSignup() {
-        startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_FORCE_SIGNUP, true))
+        startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_REQUIRE_PHONE_AUTH, true))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.rgb(2, 11, 18)
         window.navigationBarColor = android.graphics.Color.rgb(2, 11, 18)
         setContent {
@@ -198,7 +198,7 @@ class CreateTeamActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(background.copy(.42f), background.copy(.30f), background.copy(.98f)))))
                 Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(brandBlue.copy(.10f), Color.Transparent), radius = 780f)))
             }
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 16.dp)) {
                 Header(onBack)
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (isGuest) GuestAccessCard(
@@ -219,7 +219,6 @@ class CreateTeamActivity : ComponentActivity() {
                     TeamTextField("TEAM CAPTAIN / COORDINATOR *", "+91   Enter mobile number", mobile, { if (it.length <= 15) mobile = it }, R.drawable.baseline_local_phone_24, KeyboardType.Phone, error = if (showRequiredErrors && mobile.isBlank()) "Captain / coordinator number is required" else null, isGuest = isGuest, onGuestTap = guestInput)
                     TeamTextField("TEAM CAPTAIN NAME *", "Enter captain name", captain, { captain = it }, R.drawable.baseline_person_outline_24, error = if (showRequiredErrors && captain.isBlank()) "Captain name is required" else null, isGuest = isGuest, onGuestTap = guestInput)
                     CreatorRoleCard()
-                    Spacer(Modifier.height(100.dp))
                 }
                 CreateButton(enabled = !isSaving && (isGuest || (teamName.isNotBlank() && city.isNotBlank() && captain.isNotBlank() && mobile.isNotBlank())), isSaving = isSaving) {
                     if (isGuest) {

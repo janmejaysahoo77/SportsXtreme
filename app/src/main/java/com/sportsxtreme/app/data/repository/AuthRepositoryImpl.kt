@@ -24,6 +24,7 @@ import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuthActionCodeException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.tasks.await
@@ -67,6 +68,12 @@ class AuthRepositoryImpl(
             }
         )
     }
+
+    override suspend fun linkEmailPasswordToCurrentPhoneUser(name: String, email: String, password: String): Resource<User> =
+        authDataSource.linkEmailPasswordToCurrentPhoneUser(name, email, password).fold(
+            onSuccess = { Resource.Success(it) },
+            onFailure = { Resource.Error(it.message ?: "Could not finish account setup") }
+        )
 
     override suspend fun resendEmailVerification(): Resource<Unit> {
         Log.d(TAG, "[AUTH] resendEmailVerification requested")
@@ -305,6 +312,7 @@ class AuthRepositoryImpl(
     private fun Throwable.toAuthMessage(defaultMessage: String): String {
         val rawMessage = message.orEmpty()
         return when {
+            this is FirebaseAuthUserCollisionException -> "This email is already registered. Log in with this address, or use password reset if you can't remember your password."
             this is FirebaseNetworkException -> "You're offline or the network is unavailable. Check your connection and try again."
             this is FirebaseAuthInvalidUserException -> "No account found with this email. Please sign up first."
             this is FirebaseAuthActionCodeException -> "This login link has expired or was already used. Request a new login link."

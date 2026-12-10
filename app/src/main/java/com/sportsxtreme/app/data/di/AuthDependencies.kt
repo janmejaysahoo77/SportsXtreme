@@ -9,6 +9,7 @@ import com.sportsxtreme.app.data.repository.AuthRepositoryImpl
 import com.sportsxtreme.app.domain.repository.AuthRepository
 import com.sportsxtreme.app.domain.usecase.AuthUseCases
 import com.sportsxtreme.app.domain.usecase.CreateEmailAccountUseCase
+import com.sportsxtreme.app.domain.usecase.LinkEmailPasswordToPhoneUserUseCase
 import com.sportsxtreme.app.domain.usecase.CreateOrUpdateUserProfileUseCase
 import com.sportsxtreme.app.domain.usecase.GetCurrentUserUseCase
 import com.sportsxtreme.app.domain.usecase.GetUserAchievementsUseCase
@@ -56,6 +57,7 @@ object AuthDependencies {
     private val useCases: AuthUseCases by lazy {
         AuthUseCases(
             createEmailAccount = CreateEmailAccountUseCase(repository),
+            linkEmailPasswordToPhoneUser = LinkEmailPasswordToPhoneUserUseCase(repository),
             resendEmailVerification = ResendEmailVerificationUseCase(repository),
             sendEmailChangeVerification = SendEmailChangeVerificationUseCase(repository),
             checkEmailVerification = CheckEmailVerificationUseCase(repository),

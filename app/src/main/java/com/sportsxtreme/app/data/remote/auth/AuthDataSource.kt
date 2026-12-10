@@ -9,6 +9,7 @@ import com.sportsxtreme.app.domain.model.User
 import com.google.firebase.auth.ActionCodeSettings
 import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -17,6 +18,46 @@ class AuthDataSource(
     private val appContext: Context,
     private val firebaseAuth: FirebaseAuth = FirebaseAuth.getInstance()
 ) {
+    suspend fun linkEmailPasswordToCurrentPhoneUser(
+        name: String,
+        email: String,
+        password: String
+    ): Result<User> = suspendCancellableCoroutine { continuation ->
+        val firebaseUser = firebaseAuth.currentUser
+        if (firebaseUser == null || firebaseUser.phoneNumber.isNullOrBlank()) {
+            continuation.resume(Result.failure(IllegalStateException("Verify your phone number before creating your account.")))
+            return@suspendCancellableCoroutine
+        }
+
+        val credential = EmailAuthProvider.getCredential(email, password)
+        val finishLink: () -> Unit = {
+                val profileUpdates = UserProfileChangeRequest.Builder().setDisplayName(name).build()
+                firebaseUser.updateProfile(profileUpdates)
+                    .addOnSuccessListener {
+                        continuation.resume(Result.success(User(
+                            id = firebaseUser.uid,
+                            name = name,
+                            mobileNumber = firebaseUser.phoneNumber.orEmpty(),
+                            email = firebaseUser.email ?: email,
+                            authProvider = AuthProvider.EMAIL_PASSWORD,
+                            isEmailVerified = firebaseUser.isEmailVerified,
+                            isPhoneVerified = true
+                        )))
+                    }
+                    .addOnFailureListener { continuation.resume(Result.failure(it)) }
+        }
+        val emailAlreadyLinked = firebaseUser.providerData.any {
+            it.providerId == EmailAuthProvider.PROVIDER_ID && it.email.equals(email, ignoreCase = true)
+        }
+        if (emailAlreadyLinked) {
+            finishLink()
+        } else {
+            firebaseUser.linkWithCredential(credential)
+                .addOnSuccessListener { finishLink() }
+                .addOnFailureListener { continuation.resume(Result.failure(it)) }
+        }
+    }
+
     fun currentUser(): User? {
         val firebaseUser = firebaseAuth.currentUser
         if (firebaseUser == null) {
@@ -28,7 +69,11 @@ class AuthDataSource(
             name = firebaseUser.displayName.orEmpty(),
             mobileNumber = firebaseUser.phoneNumber.orEmpty(),
             email = firebaseUser.email.orEmpty(),
-            authProvider = AuthProvider.EMAIL_PASSWORD,
+            authProvider = when {
+                firebaseUser.providerData.any { it.providerId == "google.com" } -> AuthProvider.GOOGLE
+                firebaseUser.providerData.any { it.providerId == "password" } -> AuthProvider.EMAIL_PASSWORD
+                else -> AuthProvider.PHONE
+            },
             isEmailVerified = firebaseUser.isEmailVerified,
             isPhoneVerified = !firebaseUser.phoneNumber.isNullOrBlank()
         )
@@ -63,15 +108,8 @@ class AuthDataSource(
                     .build()
                 firebaseUser.updateProfile(profileUpdates)
                     .addOnSuccessListener {
-                        firebaseUser.sendEmailVerification()
-                            .addOnSuccessListener {
-                                Log.i(TAG, "[AUTH] AuthDataSource.createEmailAccount SUCCESS! UID=${firebaseUser.uid}")
-                                continuation.resume(Result.success(AuthSession(user, authResult.additionalUserInfo?.isNewUser == true)))
-                            }
-                            .addOnFailureListener { exception ->
-                                Log.e(TAG, "[AUTH] AuthDataSource.createEmailAccount: Verification email failed: ${exception.message}", exception)
-                                continuation.resume(Result.failure(exception))
-                            }
+                        Log.i(TAG, "[AUTH] AuthDataSource.createEmailAccount SUCCESS! UID=${firebaseUser.uid}")
+                        continuation.resume(Result.success(AuthSession(user, authResult.additionalUserInfo?.isNewUser == true)))
                     }
                     .addOnFailureListener { exception ->
                         Log.e(TAG, "[AUTH] AuthDataSource.createEmailAccount: Profile update failed: ${exception.message}", exception)

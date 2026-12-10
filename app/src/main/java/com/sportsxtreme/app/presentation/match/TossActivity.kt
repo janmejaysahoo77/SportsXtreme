@@ -35,13 +35,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -93,7 +96,7 @@ class TossActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
 
@@ -170,7 +173,8 @@ private fun TossScreen(
             TossTopBar(onBack)
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 22.dp)
             ) {
@@ -272,6 +276,7 @@ private fun TossScreen(
                     )
                 )
                 .border(1.dp, Color(0xFF28344A))
+                .navigationBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -296,12 +301,13 @@ private fun TossTopBar(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
             .background(
                 Brush.horizontalGradient(
                     listOf(Color(0xFF06111D), Color(0xFF0B1A28), Color(0xFF07101A))
                 )
             )
+            .statusBarsPadding()
+            .height(58.dp)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -355,7 +361,7 @@ private fun TossTeamCard(initials: String, name: String, selected: Boolean, colo
 
     Column(
         modifier = modifier
-            .height(140.dp)
+            .defaultMinSize(minHeight = 140.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -401,7 +407,9 @@ private fun TossTeamCard(initials: String, name: String, selected: Boolean, colo
             lineHeight = 17.sp,
             fontWeight = FontWeight.Black,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 14.dp)
+            modifier = Modifier.padding(top = 14.dp),
+            maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
     }
 }

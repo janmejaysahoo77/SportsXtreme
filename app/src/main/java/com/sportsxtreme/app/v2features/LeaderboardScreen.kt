@@ -151,6 +151,7 @@ fun LeaderboardScreen(
     val teamRows = remember { androidx.compose.runtime.mutableStateListOf<ClubRank>() }
     val tournamentOptions = remember { androidx.compose.runtime.mutableStateListOf<Pair<String, String>>() }
     var leaderboardError by remember { mutableStateOf<String?>(null) }
+    var isLeaderboardLoading by remember { mutableStateOf(true) }
     val firestore = remember { FirebaseFirestore.getInstance() }
     val leaderboardScope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -172,6 +173,8 @@ fun LeaderboardScreen(
         var effectActive = true
         var playerSnapshotRevision = 0L
         var teamSnapshotRevision = 0L
+        isLeaderboardLoading = true
+        leaderboardError = null
         if (selectedTab == LeaderboardTab.PLAYER) {
             val registration = firestore.collection("leaderboards").document("playerAggregates").collection("entries")
                 .whereEqualTo("sport", "CRICKET")
@@ -179,6 +182,7 @@ fun LeaderboardScreen(
                     playerRows.clear()
                     if (error != null) {
                         leaderboardError = "${error.code}: ${error.localizedMessage ?: "Unable to load player leaderboard"} (leaderboards/playerAggregates/entries)"
+                        isLeaderboardLoading = false
                         return@addSnapshotListener
                     }
                     leaderboardError = null
@@ -254,6 +258,7 @@ fun LeaderboardScreen(
                             // player's highest-scoring entry so they appear only once.
                             .distinctBy { it.second }
                         playerRows.addAll(records.mapIndexed { index, row -> row.third.copy(rank = index + 1) })
+                        isLeaderboardLoading = false
                     }
                 }
             registrations += registration
@@ -264,6 +269,7 @@ fun LeaderboardScreen(
                     teamRows.clear()
                     if (error != null) {
                         leaderboardError = "${error.code}: ${error.localizedMessage ?: "Unable to load team leaderboard"} (leaderboards/teamAggregates/entries)"
+                        isLeaderboardLoading = false
                         return@addSnapshotListener
                     }
                     leaderboardError = null
@@ -318,6 +324,7 @@ fun LeaderboardScreen(
                             }
                             rank.copy(rank = index + 1, fullName = name, logoUrl = logo)
                         })
+                        isLeaderboardLoading = false
                     }
                 }
             registrations += registration
@@ -503,7 +510,9 @@ fun LeaderboardScreen(
                 }
 
                 // 6. Ranking Rows
-                when (selectedTab) {
+                if (isLeaderboardLoading && leaderboardError == null) {
+                    items(5) { LeaderboardSkeletonRow() }
+                } else when (selectedTab) {
                     LeaderboardTab.PLAYER -> {
                         items(playerRows.filter { it.name.contains(searchQuery.trim(), ignoreCase = true) }) { player ->
                             PlayerRankingRow(player = player, onClick = {
@@ -542,7 +551,7 @@ fun LeaderboardScreen(
                             it.code.contains(searchQuery.trim(), ignoreCase = true)
                     }
                 }
-                if (leaderboardError == null && !hasSearchResults) {
+                if (leaderboardError == null && !isLeaderboardLoading && !hasSearchResults) {
                     item {
                         Text(
                             if (searchQuery.isBlank()) "No finalized match rankings for these filters yet."
@@ -565,6 +574,56 @@ fun LeaderboardScreen(
 // ==========================================
 // COMPOSABLE COMPONENTS
 // ==========================================
+
+@Composable
+private fun LeaderboardSkeletonRow() {
+    val transition = rememberInfiniteTransition(label = "leaderboardSkeleton")
+    val shimmerPosition by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1_250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "leaderboardSkeletonShimmer"
+    )
+    val shimmer = Brush.linearGradient(
+        colors = listOf(Color(0xFF111B22), Color(0xFF26343D), Color(0xFF111B22)),
+        start = Offset(shimmerPosition * 240f, 0f),
+        end = Offset(shimmerPosition * 240f + 180f, 0f)
+    )
+    val placeholderShape = RoundedCornerShape(6.dp)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(76.dp)
+            .padding(bottom = 8.dp)
+            .background(CardBg, RoundedCornerShape(10.dp))
+            .border(0.5.dp, TableBorder, RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.width(36.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(Modifier.size(width = 18.dp, height = 16.dp).clip(placeholderShape).background(shimmer))
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.size(width = 24.dp, height = 8.dp).clip(placeholderShape).background(shimmer))
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.size(42.dp).clip(CircleShape).background(shimmer))
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.fillMaxWidth(0.58f).height(13.dp).clip(placeholderShape).background(shimmer))
+            Box(Modifier.fillMaxWidth(0.82f).height(9.dp).clip(placeholderShape).background(shimmer))
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.width(42.dp).height(15.dp).clip(placeholderShape).background(shimmer))
+    }
+}
 
 @Composable
 private fun HeaderBar(onMenuClick: () -> Unit) {

@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -162,7 +163,7 @@ class RegisterTournamentFinalPageActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = navigateBackFromTournament()
         })
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         val pageBackground = android.graphics.Color.rgb(10, 16, 28)
         window.statusBarColor = pageBackground
         window.navigationBarColor = pageBackground
@@ -357,7 +358,7 @@ private fun RegisterTournamentFinalPage(
         onDispose { }
     }
     val tabs = listOf("Overview", "Teams", "Matches", "Points", "Leaderboard")
-    Column(Modifier.fillMaxSize().background(FinalBg)) {
+    Column(Modifier.fillMaxSize().background(FinalBg).statusBarsPadding().navigationBarsPadding()) {
         FinalTopBar(onBack, if (isOrganizer) onDeleteTournament else null)
         FinalTournamentHeader(tournament, onPickLogo, onPickBanner, logoUploading, bannerUploading, isOrganizer)
         FinalTournamentTabs(tabs, selectedTab) { selectedTab = it }

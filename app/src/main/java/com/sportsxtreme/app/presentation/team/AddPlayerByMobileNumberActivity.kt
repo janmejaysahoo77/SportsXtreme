@@ -28,8 +28,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -56,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import android.widget.Toast
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,7 +74,7 @@ class AddPlayerByMobileNumberActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val teamId = intent.getStringExtra(ManagePlayersInsideTeamActivity.EXTRA_TEAM_ID).orEmpty()
@@ -156,7 +160,7 @@ private fun AddPlayerByMobileNumberScreen(isSubmitting: Boolean, onBack: () -> U
                 drawCircle(Color(0x152C7500), radius = size.width * 0.52f, center = Offset(size.width * 0.48f, size.height * 0.44f))
             }
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().imePadding()) {
             MobileTopBar(onBack)
             Column(
                 modifier = Modifier
@@ -210,6 +214,7 @@ private fun AddPlayerByMobileNumberScreen(isSubmitting: Boolean, onBack: () -> U
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MobileBg)
+                    .navigationBarsPadding()
                     .padding(horizontal = 26.dp, vertical = 24.dp)
             ) {
                 Box(
@@ -234,9 +239,10 @@ private fun MobileTopBar(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(102.dp)
             .background(MobilePanel)
-            .padding(start = 27.dp, end = 18.dp, top = 26.dp),
+            .statusBarsPadding()
+            .height(78.dp)
+            .padding(start = 27.dp, end = 18.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         MobileBackArrow(Modifier.size(24.dp).clickable(onClick = onBack), Color.White)
@@ -258,11 +264,11 @@ private fun MobileInputCard(mobileNumber: String, onMobileChange: (String) -> Un
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(263.dp)
+            .heightIn(min = 263.dp)
             .clip(RoundedCornerShape(34.dp))
             .background(MobileCard)
             .border(1.dp, Color(0xFF4D721A), RoundedCornerShape(34.dp))
-            .padding(horizontal = 35.dp, vertical = 35.dp)
+            .padding(horizontal = 24.dp, vertical = 28.dp)
     ) {
         FieldLabel("MOBILE NUMBER")
         Row(

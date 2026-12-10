@@ -24,13 +24,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -85,6 +88,7 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class StartMatchActivity : ComponentActivity() {
+    private var isOpeningNextPage by mutableStateOf(false)
     @Inject lateinit var matchUseCases: MatchUseCases
     @Inject lateinit var tournamentRepository: TournamentRepository
     private val viewModel: StartMatchViewModel by viewModels {
@@ -93,7 +97,7 @@ class StartMatchActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val isScheduleFlow = intent.getBooleanExtra(EXTRA_SCHEDULE_FLOW, false)
@@ -183,7 +187,6 @@ class StartMatchActivity : ComponentActivity() {
         val resolvedInitialMatchId = scheduleMatchId
         setContent {
             val uiState by viewModel.uiState.collectAsState()
-            var isOpeningNextPage by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 viewModel.events.collect { event ->
                     when (event) {
@@ -307,6 +310,11 @@ class StartMatchActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        isOpeningNextPage = false
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         intent.getStringExtra(EXTRA_SCHEDULE_MATCH_ID)?.let { outState.putString(EXTRA_SCHEDULE_MATCH_ID, it) }
         super.onSaveInstanceState(outState)
@@ -361,9 +369,10 @@ private fun StartMatchScreen(
             StartMatchTopBar(onBack)
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 104.dp),
+                    .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 MatchHeroCard()
@@ -424,6 +433,7 @@ private fun StartMatchScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color(0x00010509), MatchBg, MatchBg)))
+                .navigationBarsPadding()
                 .padding(start = 14.dp, end = 14.dp, top = 22.dp, bottom = 14.dp)
         ) {
             ContinueButton(
@@ -442,8 +452,9 @@ private fun StartMatchTopBar(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(62.dp)
             .background(Color(0xEE07101A))
+            .statusBarsPadding()
+            .height(62.dp)
             .padding(horizontal = 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -465,7 +476,7 @@ private fun MatchHeroCard() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(210.dp)
+            .defaultMinSize(minHeight = 210.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF203A5B), Color(0xFF101E20), Color(0xFF12190C))))
             .border(1.2.dp, Color(0x553CE9FF), RoundedCornerShape(16.dp))

@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -48,6 +49,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -90,6 +92,9 @@ import androidx.core.view.WindowCompat
 import dagger.hilt.android.AndroidEntryPoint
 import com.sportsxtreme.app.data.sync.PausedScoringExpiryScheduler
 import com.sportsxtreme.app.domain.repository.MatchRepository
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 import com.sportsxtreme.app.domain.model.Player
@@ -107,9 +112,18 @@ class MainScoringActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
+        val matchId = intent.getStringExtra(com.sportsxtreme.app.presentation.match.SelectPlayingTeamsActivity.EXTRA_MATCH_ID).orEmpty()
+        val userId = FirebaseAuth.getInstance().currentUser?.uid
+        if (matchId.isNotBlank() && !userId.isNullOrBlank()) {
+            FirebaseFirestore.getInstance().collection("matches").document(matchId)
+                .update(
+                    "scoringConfirmedAt", FieldValue.serverTimestamp(),
+                    "scoringConfirmedBy", userId
+                )
+        }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = pauseScoringAndFinish()
         })
@@ -304,7 +318,7 @@ private fun MainScoringScreen(
             }
     ) {
         // ── Main content – single screen, no scroll ──
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             ScoringTopBar(scorerName) { showLeaveScoringConfirmation = true }
             Spacer(Modifier.weight(0.5f))
             // Score summary

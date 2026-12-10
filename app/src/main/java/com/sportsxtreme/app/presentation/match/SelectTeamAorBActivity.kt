@@ -43,9 +43,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -109,7 +111,7 @@ class SelectTeamAorBActivity : ComponentActivity() {
     @Inject lateinit var matchUseCases: MatchUseCases
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val matchId = intent.getStringExtra(SelectPlayingTeamsActivity.EXTRA_MATCH_ID).orEmpty()
@@ -373,7 +375,9 @@ private fun SelectTeamAScreen(
             TeamATabs(selectedTab = selectedTab, showAddTeams = !isJoinMode, onSelectTab = { switchTab(it) })
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures(
                             onDragStart = { swipeAmount = 0f },
@@ -422,6 +426,7 @@ private fun SelectTeamAScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(Color(0xE6070D18))
+                .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 11.dp)
         ) {
             Box(
@@ -472,8 +477,9 @@ private fun SelectTeamATopBar(title: String, onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(60.dp)
             .background(Color(0xE6090F1C))
+            .statusBarsPadding()
+            .height(60.dp)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

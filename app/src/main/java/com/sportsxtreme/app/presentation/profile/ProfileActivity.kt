@@ -117,6 +117,7 @@ internal val Aqua = Color(0xFF45E9FF)
 internal val Platinum = Color(0xFFEAF2F4)
 internal val SoftText = Color(0xFFA8B5B9)
 internal val DeepPanel = Color(0xFF071116)
+internal val ProfileGenderOptions = listOf("Male", "Female", "Hinjida")
 
 private data class ProfileUiState(
     val profile: UserProfile = fallbackProfile(),
@@ -177,7 +178,7 @@ class ProfileActivity : ComponentActivity() {
                     FirebaseAuth.getInstance().signOut()
                     startActivity(
                         Intent(this, MainActivity::class.java)
-                            .putExtra(MainActivity.EXTRA_FORCE_LOGIN, true)
+                            .putExtra(MainActivity.EXTRA_REQUIRE_PHONE_AUTH, true)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                     )
                     finish()
@@ -249,7 +250,7 @@ private fun ProfileScreen(
                 FirebaseAuth.getInstance().signOut()
                 context.startActivity(
                     Intent(context, MainActivity::class.java)
-                        .putExtra(MainActivity.EXTRA_FORCE_LOGIN, true)
+                        .putExtra(MainActivity.EXTRA_REQUIRE_PHONE_AUTH, true)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 )
             } catch (error: Exception) {
@@ -538,7 +539,7 @@ private fun ProfileScreen(
                         onSignup = {
                             context.startActivity(
                                 Intent(context, MainActivity::class.java)
-                                    .putExtra(MainActivity.EXTRA_FORCE_SIGNUP, true)
+                                    .putExtra(MainActivity.EXTRA_REQUIRE_PHONE_AUTH, true)
                             )
                         },
                         modifier = Modifier.padding(horizontal = 24.dp)
@@ -786,7 +787,7 @@ private fun ProfileScreen(
                                     FirebaseAuth.getInstance().signOut()
                                     context.startActivity(
                                         Intent(context, MainActivity::class.java)
-                                            .putExtra(MainActivity.EXTRA_FORCE_LOGIN, true)
+                                            .putExtra(MainActivity.EXTRA_REQUIRE_PHONE_AUTH, true)
                                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                                     )
                                 },
@@ -830,6 +831,19 @@ private fun ProfileStatusLine(uiState: ProfileUiState) {
     )
 }
 
+internal suspend fun loadOrCreateProfile(useCases: AuthUseCases, user: User): Resource<UserProfile> {
+    val result = useCases.getUserProfile(user.id)
+    if (result !is Resource.Error || !result.message.orEmpty().contains("User profile not found", ignoreCase = true)) {
+        return result
+    }
+    // OTP verification can finish before the initial Firestore write succeeds.
+    return when (val repair = useCases.createOrUpdateUserProfile(user.toPendingProfile())) {
+        is Resource.Success -> useCases.getUserProfile(user.id)
+        is Resource.Error -> Resource.Error(repair.message ?: "Could not initialize the user profile.")
+        is Resource.Loading -> Resource.Loading()
+    }
+}
+
 private suspend fun loadProfileUiState(useCases: AuthUseCases): ProfileUiState {
     val currentUser = useCases.getCurrentUser()
     val userId = currentUser?.id.orEmpty()
@@ -852,37 +866,11 @@ private suspend fun loadProfileUiState(useCases: AuthUseCases): ProfileUiState {
         isLoading = false,
         errorMessage = "Could not find logged-in user."
     )
-    val (initialProfileResult, statsResult, settingsResult) = coroutineScope {
-        val profile = async { useCases.getUserProfile(userId) }
+    val (profileResult, statsResult, settingsResult) = coroutineScope {
+        val profile = async { loadOrCreateProfile(useCases, currentUser) }
         val stats = async { useCases.getUserProfileStats(userId) }
         val settings = async { useCases.getUserProfileSettings(userId) }
         Triple(profile.await(), stats.await(), settings.await())
-    }
-
-    var profileResult = initialProfileResult
-    if (profileResult.errorText()?.contains("User profile not found", ignoreCase = true) == true) {
-        // Some older sign-up paths allowed authentication to finish even when
-        // the initial Firestore profile write failed. Repair that document from
-        // the signed-in Firebase user before showing the missing-profile error.
-        val repairResult = useCases.createOrUpdateUserProfile(
-            PendingUserProfile(
-                id = currentUser.id,
-                name = currentUser.name,
-                email = currentUser.email,
-                phoneNumber = currentUser.mobileNumber,
-                profilePhotoUrl = currentUser.profilePhotoUrl,
-                authProvider = currentUser.authProvider,
-                isEmailVerified = currentUser.isEmailVerified,
-                isPhoneVerified = currentUser.isPhoneVerified
-            )
-        )
-        profileResult = when (repairResult) {
-            is Resource.Success -> useCases.getUserProfile(userId)
-            is Resource.Error -> Resource.Error(
-                repairResult.message ?: "Could not initialize the user profile."
-            )
-            is Resource.Loading -> Resource.Loading()
-        }
     }
 
     val profile = profileResult.successData() ?: fallbackProfile
@@ -1141,7 +1129,7 @@ private fun <T> Resource<T>.errorText(): String? {
 }
 
 @Composable
-private fun ProfileBackdrop() {
+internal fun ProfileBackdrop() {
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             drawRect(
@@ -1245,7 +1233,7 @@ private fun HeroProfileCard(
                 maxLines = 2
             )
             Spacer(Modifier.height(15.dp))
-            Avatar(
+            ProfileAvatar(
                 photoUrl = profile.profilePhotoUrl,
                 previewUri = profilePhotoPreviewUri,
                 profilePhotoRefreshKey = profilePhotoRefreshKey,
@@ -1319,11 +1307,12 @@ private fun HeroProfileCard(
 }
 
 @Composable
-private fun Avatar(
+internal fun ProfileAvatar(
     photoUrl: String?,
     previewUri: Uri?,
     profilePhotoRefreshKey: Long,
     editEnabled: Boolean,
+    showUploadProgress: Boolean = editEnabled && previewUri != null,
     onEditAvatar: () -> Unit
 ) {
     Box(contentAlignment = Alignment.BottomEnd) {
@@ -1343,7 +1332,7 @@ private fun Avatar(
         ) {
             val originalPhotoUrl = photoUrl?.trim()?.takeIf { it.isNotBlank() }
             var useOriginalPhotoUrl by remember(originalPhotoUrl, profilePhotoRefreshKey) { mutableStateOf(false) }
-            var hasPhotoLoadFailed by remember(originalPhotoUrl, profilePhotoRefreshKey) { mutableStateOf(false) }
+            var hasPhotoLoadFailed by remember(originalPhotoUrl, profilePhotoRefreshKey, previewUri) { mutableStateOf(false) }
             val photoModel: Any? = previewUri ?: originalPhotoUrl?.let { sourceUrl ->
                 val deliveryUrl = if (useOriginalPhotoUrl) sourceUrl else sourceUrl.toProfilePhotoDeliveryUrl()
                 deliveryUrl.withProfilePhotoRefreshKey(profilePhotoRefreshKey)
@@ -1372,7 +1361,7 @@ private fun Avatar(
                     modifier = Modifier.fillMaxSize().clip(CircleShape)
                 )
             }
-            if (editEnabled && previewUri != null) {
+            if (showUploadProgress) {
                 Box(
                     modifier = Modifier.fillMaxSize().background(Color(0x88010407), CircleShape),
                     contentAlignment = Alignment.Center
@@ -1769,8 +1758,10 @@ private fun ProfileSectionEditSheet(
             )
         }
         inputs.forEach { input ->
-            ChoiceInputGroup(
-                input = input,
+            ProfileChoiceGroup(
+                label = input.label,
+                options = input.options,
+                currentValue = input.currentValue,
                 enabled = !isSaving,
                 onSelect = { value -> onProfileChange(input.updateProfile(draftProfile, value)) }
             )
@@ -1800,7 +1791,7 @@ private fun ProfileSectionEditSheet(
 }
 
 @Composable
-private fun ProfileTextInput(
+internal fun ProfileTextInput(
     label: String,
     value: String,
     keyboardType: KeyboardType,
@@ -1831,14 +1822,20 @@ private fun ProfileTextInput(
 }
 
 @Composable
-private fun ChoiceInputGroup(input: ProfileChoiceInput, enabled: Boolean, onSelect: (String) -> Unit) {
+internal fun ProfileChoiceGroup(
+    label: String,
+    options: List<String>,
+    currentValue: String,
+    enabled: Boolean,
+    onSelect: (String) -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(input.label, color = SoftText, fontSize = 12.sp, fontWeight = FontWeight.Black)
-        input.options.forEachIndexed { index, option ->
+        Text(label, color = SoftText, fontSize = 12.sp, fontWeight = FontWeight.Black)
+        options.forEachIndexed { index, option ->
             ChoiceRow(
                 number = index + 1,
                 option = option,
-                selected = option == input.currentValue,
+                selected = option == currentValue,
                 enabled = enabled,
                 onClick = { onSelect(option) }
             )
@@ -1874,7 +1871,7 @@ private fun ChoiceRow(
 }
 
 @Composable
-private fun SheetActionButton(
+internal fun SheetActionButton(
     text: String,
     enabled: Boolean,
     modifier: Modifier,
@@ -1899,7 +1896,7 @@ private fun personalDetailChoiceInputs(profile: UserProfile): List<ProfileChoice
     return listOf(
         ProfileChoiceInput(
             label = "Gender",
-            options = listOf("Male", "Female", "Hinjida"),
+            options = ProfileGenderOptions,
             currentValue = profile.gender,
             updateProfile = { currentProfile, value -> currentProfile.copy(gender = value) }
         )

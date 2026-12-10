@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,7 +77,7 @@ class TournamentDetailsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
 
@@ -113,7 +115,11 @@ class TournamentDetailsActivity : ComponentActivity() {
                             if (matchId.isNotBlank()) {
                                 when (val result = matchUseCases.updateMatchSettings(
                                     matchId = matchId,
-                                    format = MatchFormat.T20,
+                                    format = when (overs) {
+                                        20 -> MatchFormat.T20
+                                        10 -> MatchFormat.T10
+                                        else -> MatchFormat.LIMITED_OVERS
+                                    },
                                     ballType = ballType,
                                     overs = overs,
                                     maxOversPerBowler = maxOversPerBowler
@@ -268,7 +274,7 @@ private fun TournamentDetailsScreen(
             )
         }
     ) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(
                 modifier = Modifier.fillMaxWidth().height(58.dp).background(Color(0xE90B1626)).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -388,6 +394,7 @@ private fun TournamentDetailsScreen(
         Box(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, TournamentDetailsBg, TournamentDetailsBg)))
+                .navigationBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 14.dp)
         ) {
             Row(

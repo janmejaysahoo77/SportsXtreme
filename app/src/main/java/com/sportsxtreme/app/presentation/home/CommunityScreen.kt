@@ -37,6 +37,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -227,6 +233,7 @@ fun CommunityScreen(
     val context = LocalContext.current
     val communityProfiles = remember { mutableStateListOf<Opportunity>() }
     val ownerPhotoUrls = remember { mutableStateMapOf<String, String>() }
+    var isCommunityLoading by remember { mutableStateOf(true) }
     val currentUser = FirebaseAuth.getInstance().currentUser
     var accountPhotoUrl by remember(currentUser?.uid) { mutableStateOf(currentUser?.photoUrl?.toString()) }
     var isPostingRequest by remember { mutableStateOf(false) }
@@ -287,11 +294,13 @@ fun CommunityScreen(
     }
 
     DisposableEffect(Unit) {
+        isCommunityLoading = true
         val registration: ListenerRegistration = FirebaseFirestore.getInstance()
             .collection("communityProfiles")
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .limit(50)
             .addSnapshotListener { snapshot, error ->
+                isCommunityLoading = false
                 if (error == null && snapshot != null) {
                     communityProfiles.clear()
                     communityProfiles.addAll(snapshot.documents.mapNotNull { document ->
@@ -442,7 +451,9 @@ fun CommunityScreen(
                             modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
                         )
                     }
-                    if (displayedProfiles.isEmpty()) {
+                    if (isCommunityLoading) {
+                        items(4) { CommunitySkeletonCard() }
+                    } else if (displayedProfiles.isEmpty()) {
                         item {
                             Text(
                                 text = if (searchQuery.isNotBlank()) "No community listings match this search." else when (tabIndex) {
@@ -456,7 +467,7 @@ fun CommunityScreen(
                             )
                         }
                     }
-                    items(displayedProfiles, key = { it.id }) { opportunity ->
+                    if (!isCommunityLoading) items(displayedProfiles, key = { it.id }) { opportunity ->
                         OpportunityCard(
                             opportunity = opportunity,
                             ownerPhotoUrls = ownerPhotoUrls,
@@ -617,8 +628,8 @@ fun CommunityScreen(
             GuestAuthDialog(
                 detail = detail,
                 onDismiss = { guestPromptDetail = null },
-                onSignup = { guestPromptDetail = null; (context as? MainActivity)?.showSignupScreen() },
-                onLogin = { guestPromptDetail = null; (context as? MainActivity)?.showLoginScreen() }
+                onSignup = { guestPromptDetail = null; (context as? MainActivity)?.showPhoneAuthScreen() },
+                onLogin = { guestPromptDetail = null; (context as? MainActivity)?.showPhoneAuthScreen() }
             )
         }
 
@@ -767,7 +778,7 @@ private fun LookingForOpportunityScreen(
         })
     }
 
-    Box(modifier.fillMaxSize().background(Color(0xFF08131D)).navigationBarsPadding()) {
+    Box(modifier.fillMaxSize().background(Color(0xFF08131D)).navigationBarsPadding().imePadding()) {
         Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
@@ -1505,6 +1516,56 @@ private fun FilterTabIcon(available: Boolean, color: Color) {
         } else {
             drawCircle(color, radius = size.width * 0.29f, center = Offset(size.width * 0.43f, size.height * 0.43f), style = Stroke(stroke))
             drawLine(color, Offset(size.width * 0.64f, size.height * 0.64f), Offset(size.width * 0.9f, size.height * 0.9f), strokeWidth = stroke, cap = StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun CommunitySkeletonCard() {
+    val transition = rememberInfiniteTransition(label = "communitySkeleton")
+    val shimmerPosition by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1_250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "communitySkeletonShimmer"
+    )
+    val shimmer = Brush.linearGradient(
+        colors = listOf(Color(0xFF172129), Color(0xFF293740), Color(0xFF172129)),
+        start = Offset(shimmerPosition * 260f, 0f),
+        end = Offset(shimmerPosition * 260f + 190f, 0f)
+    )
+    val lineShape = RoundedCornerShape(6.dp)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF10171D))
+            .border(1.dp, Color(0x332A3840), RoundedCornerShape(14.dp))
+            .padding(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).clip(CircleShape).background(shimmer))
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(Modifier.fillMaxWidth(0.55f).height(13.dp).clip(lineShape).background(shimmer))
+                Box(Modifier.fillMaxWidth(0.3f).height(8.dp).clip(lineShape).background(shimmer))
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.width(34.dp).height(9.dp).clip(lineShape).background(shimmer))
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth(0.9f).height(9.dp).clip(lineShape).background(shimmer))
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth(0.62f).height(9.dp).clip(lineShape).background(shimmer))
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(90.dp).height(15.dp).clip(lineShape).background(shimmer))
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.width(76.dp).height(28.dp).clip(RoundedCornerShape(50)).background(shimmer))
         }
     }
 }

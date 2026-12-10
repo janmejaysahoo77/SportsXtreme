@@ -24,14 +24,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -45,6 +49,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -84,7 +89,7 @@ import com.google.firebase.functions.FirebaseFunctions
 class FinalSquadActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val matchId = intent.getStringExtra(SelectPlayingTeamsActivity.EXTRA_MATCH_ID).orEmpty()
@@ -185,7 +190,8 @@ private fun rememberFinalSquadMembers(teamId: String): FinalSquadMembersState {
                                 name = (value["displayName"] as? String).orEmpty(),
                                 playingRole = (value["playingRole"] as? String).orEmpty().ifBlank { "Player" },
                                 teamRoles = ((value["roles"] ?: value["teamRoles"]) as? List<*>)
-                                    ?.filterIsInstance<String>().orEmpty()
+                                    ?.filterIsInstance<String>().orEmpty() +
+                                    listOfNotNull((value["role"] as? String)?.takeIf { it.isNotBlank() })
                             )
                         }.distinctBy { it.userId }
                     if (baseMembers.isEmpty()) {
@@ -253,9 +259,9 @@ private fun FinalSquadScreen(
     var matchRoles by remember(members) {
         mutableStateOf<Map<String, Set<String>>>(members.associate { member ->
             member.userId to buildSet<String> {
-                if ("CAPTAIN" in member.teamRoles) add("CAPTAIN")
-                if ("VICE_CAPTAIN" in member.teamRoles) add("VICE_CAPTAIN")
-                if (member.playingRole == "WICKET_KEEPER") add("WICKET_KEEPER")
+                if (member.teamRoles.any { it.matchesTeamRole("CAPTAIN") }) add("CAPTAIN")
+                if (member.teamRoles.any { it.matchesTeamRole("VICE_CAPTAIN") }) add("VICE_CAPTAIN")
+                if (member.playingRole.equals("WICKET_KEEPER", ignoreCase = true)) add("WICKET_KEEPER")
             }
         })
     }
@@ -294,11 +300,13 @@ private fun FinalSquadScreen(
                 )
             }
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
             FinalSquadTopBar(onBack)
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp, vertical = 20.dp)
             ) {
                 FinalSquadHeader()
@@ -336,13 +344,14 @@ private fun FinalSquadScreen(
                         modifier = Modifier.padding(top = 12.dp)
                     )
                 }
-                Spacer(Modifier.height(110.dp))
+                Spacer(Modifier.height(104.dp))
             }
         }
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, SquadBg, SquadBg)))
                 .padding(horizontal = 16.dp, vertical = 20.dp)
         ) {
@@ -381,6 +390,9 @@ private fun FinalSquadScreen(
         }
     }
 }
+
+private fun String.matchesTeamRole(role: String): Boolean =
+    trim().uppercase().replace(' ', '_') == role
 
 @Composable
 private fun SquadPlayerSkeleton(modifier: Modifier = Modifier) {
@@ -454,7 +466,7 @@ private fun FinalSquadHeader() {
 private fun SquadRoleButton(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(38.dp)
+            .size(34.dp)
             .bounceClick(onClick)
             .clip(CircleShape)
             .background(if (selected) SquadAccent else Color.Transparent)
@@ -476,17 +488,17 @@ private fun SquadPlayerCard(name: String, role: String, isCaptain: Boolean, isVi
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(96.dp)
+            .defaultMinSize(minHeight = 96.dp)
             .bounceClick()
             .clip(RoundedCornerShape(12.dp))
             .background(Color(0xFF111A29))
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(contentAlignment = Alignment.TopEnd) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(Brush.radialGradient(listOf(Color(0xFF1A2840), Color(0xFF101820)), radius = 62f)),
                 contentAlignment = Alignment.Center
@@ -506,7 +518,7 @@ private fun SquadPlayerCard(name: String, role: String, isCaptain: Boolean, isVi
                 }
             }
         }
-        Column(modifier = Modifier.padding(start = 16.dp).weight(1f)) {
+        Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
             Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(modifier = Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -518,7 +530,7 @@ private fun SquadPlayerCard(name: String, role: String, isCaptain: Boolean, isVi
                 Text(role, color = SquadMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             SquadRoleButton("C", selected = isCaptain, onClick = { onRoleClick("CAPTAIN") })
             SquadRoleButton("VC", selected = isViceCaptain, onClick = { onRoleClick("VICE_CAPTAIN") })
             SquadRoleButton("WK", selected = isWicketKeeper, onClick = { onRoleClick("WICKET_KEEPER") })

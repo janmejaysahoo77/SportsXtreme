@@ -25,13 +25,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -77,6 +80,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.sportsxtreme.app.domain.model.Match
+import com.sportsxtreme.app.domain.model.MatchType
 import com.sportsxtreme.app.domain.model.Team
 import com.sportsxtreme.app.domain.repository.TeamRepository
 import com.sportsxtreme.app.common.Resource
@@ -101,7 +105,7 @@ class StartMatchPreviewActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         val matchId = intent.getStringExtra(SelectPlayingTeamsActivity.EXTRA_MATCH_ID).orEmpty()
@@ -287,7 +291,8 @@ private fun StartMatchPreviewScreen(
             PreviewTopBar(onBack)
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -313,6 +318,7 @@ private fun StartMatchPreviewScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, PreviewBg, PreviewBg)))
+                .navigationBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 14.dp)
         ) {
             Row(
@@ -365,8 +371,9 @@ private fun PreviewTopBar(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
             .background(PreviewPanel)
+            .statusBarsPadding()
+            .height(58.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -393,7 +400,7 @@ private fun MatchHeroCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(220.dp)
+            .defaultMinSize(minHeight = 220.dp)
             .pureNeonGlow(NeonYellow.copy(alpha = 0.75f), 26.dp, 18.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(
@@ -519,8 +526,16 @@ private fun PreviewTemporaryTeamLogo(team: PreviewSelectedTeam, modifier: Modifi
 
 @Composable
 private fun MatchInformation(match: Match?) {
-    val formatStr = match?.format?.name?.let(::matchFormatDisplayName) ?: "Not set"
-    val isTest = match?.format == MatchFormat.TEST
+    val tournamentOvers = match?.takeIf { it.matchType == MatchType.TOURNAMENT }?.overs
+    val tournamentFormat = tournamentOvers?.let {
+        when (it) {
+            20 -> "T20"
+            10 -> "T10"
+            else -> "Limited Ov."
+        }
+    }
+    val formatStr = tournamentFormat ?: match?.format?.name?.let(::matchFormatDisplayName) ?: "Not set"
+    val isTest = tournamentFormat == null && match?.format == MatchFormat.TEST
     val matchTypeStr = match?.matchType?.name?.replace('_', ' ') ?: "Not set"
     val oversStr = match?.overs?.toString() ?: "Not set"
     val oversPerBowler = if (match?.overs != null && match.format != MatchFormat.TEST) ((match.overs + 4) / 5).coerceAtLeast(1).toString() else "Not set"

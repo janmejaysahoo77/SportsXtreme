@@ -1403,6 +1403,7 @@ exports.finalizeMatch = onCall(async (request) => {
   const match = snapshot.data();
   if ((match.ownerId || match.organiserId) !== request.auth.uid) failFinalization("permission-denied", "Only the match organiser may finalize it.");
   if (match.finalization?.state === FINALIZED) return { matchId, finalized: true, revision: match.finalization.revision };
+  if (!match.scoringConfirmedAt || match.scoringConfirmedBy !== request.auth.uid) failFinalization("failed-precondition", "Open the confirmed match in Main Scoring before finalizing it.");
   if (match.status !== "FINALIZATION_PENDING" && !["CORRECTION_OPEN", "FINALIZING"].includes(match.finalization?.state)) failFinalization("failed-precondition", "Sync the locally completed match before requesting finalization.");
   const previousFinalization = match.finalization?.state === "FINALIZING"
     ? (match.finalization.previousState === "CORRECTION_OPEN" ? { ...match.finalization, state: "CORRECTION_OPEN" } : null)
@@ -1411,6 +1412,7 @@ exports.finalizeMatch = onCall(async (request) => {
     const current = await transaction.get(matchRef);
     if (current.get("finalization.state") === FINALIZED || current.get("finalization.state") === "FINALIZING") return;
     if ((current.get("ownerId") || current.get("organiserId")) !== request.auth.uid || (current.get("status") !== "FINALIZATION_PENDING" && current.get("finalization.state") !== "CORRECTION_OPEN")) failFinalization("aborted", "Match changed before finalization.");
+    if (!current.get("scoringConfirmedAt") || current.get("scoringConfirmedBy") !== request.auth.uid) failFinalization("failed-precondition", "Open the confirmed match in Main Scoring before finalizing it.");
     transaction.update(matchRef, { finalization: { ...(current.get("finalization") || {}), previousState: current.get("finalization.state") || "", state: "FINALIZING", requestedBy: request.auth.uid, validationStartedAt: FieldValue.serverTimestamp() } });
   });
   const lockedMatchSnap = await matchRef.get();

@@ -35,9 +35,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,7 +95,7 @@ class FinalPageBeforeScoringActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
 
@@ -183,7 +186,8 @@ private fun FinalPageBeforeScoringScreen(
             InningsTopBar(onBack)
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 4.dp, vertical = 22.dp)
             ) {
@@ -266,7 +270,7 @@ private fun FinalPageBeforeScoringScreen(
                 .padding(end = 12.dp, bottom = 91.dp)
         )
         BottomStartBar(
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
             onStartScoring = onStartScoring
         )
     }
@@ -405,6 +409,7 @@ private fun InningsTopBar(onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .statusBarsPadding()
             .height(66.dp)
             .background(
                 Brush.horizontalGradient(
@@ -546,7 +551,7 @@ private fun BottomStartBar(modifier: Modifier = Modifier, onStartScoring: () -> 
         Text("MATCH RULES", color = InningsMuted, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
         Box(
             modifier = Modifier
-                .width(194.dp)
+                .widthIn(min = 150.dp, max = 194.dp)
                 .height(50.dp)
                 .clip(RoundedCornerShape(7.dp))
                 .background(Brush.horizontalGradient(listOf(InningsAccent, InningsGold)))
