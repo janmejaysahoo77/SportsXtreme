@@ -333,12 +333,17 @@ private fun DocumentSnapshot.toPlayerCricketMatch(teamLogosById: Map<String, Str
         "COMPLETED", "FINISHED", "FINALIZATION_PENDING", "FINALIZING", "FINALIZED", "ABANDONED"
     )
     val activeStatuses = setOf("LIVE", "IN_PROGRESS", "INNINGS_BREAK")
-    val finished = matchStatus in terminalStatuses ||
-        (matchStatus == null && (scoreStatus in terminalStatuses || scheduleStatus in terminalStatuses))
-    val live = !finished && (
+    val abandoned = matchStatus == "ABANDONED" ||
+        (matchStatus == null && (scoreStatus == "ABANDONED" || scheduleStatus == "ABANDONED"))
+    val finished = (matchStatus in terminalStatuses && !abandoned) ||
+        (matchStatus == null && (scoreStatus in terminalStatuses || scheduleStatus in terminalStatuses) && !abandoned)
+    val live = !finished && !abandoned && (
         matchStatus in activeStatuses ||
             (matchStatus == null && (scoreStatus in activeStatuses || scheduleStatus in activeStatuses))
         )
+    // Setup records are synced before scoring begins. Only show a non-live,
+    // unfinished match as Upcoming when the organiser explicitly scheduled it.
+    if (!live && !finished && !abandoned && scheduleStatus != "SCHEDULED") return null
     val liveScoreText = liveScore?.let { score ->
         val runs = (score["score"] as? Number)?.toInt() ?: return@let null
         val wickets = (score["wickets"] as? Number)?.toInt() ?: 0
@@ -372,8 +377,10 @@ private fun DocumentSnapshot.toPlayerCricketMatch(teamLogosById: Map<String, Str
     val matchFormat = getString("format").orEmpty().ifBlank { getString("matchType").orEmpty() }
     val status = when {
         live -> "Live"
+        abandoned -> "Abandoned"
         finished -> "Finished"
-        else -> "Upcoming"
+        scheduleStatus == "SCHEDULED" -> "Upcoming"
+        else -> return null
     }
     return CricketMatch(
         matchId = id,

@@ -92,6 +92,9 @@ import androidx.core.view.WindowCompat
 import dagger.hilt.android.AndroidEntryPoint
 import com.sportsxtreme.app.data.sync.PausedScoringExpiryScheduler
 import com.sportsxtreme.app.domain.repository.MatchRepository
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 import com.sportsxtreme.app.domain.model.Player
@@ -112,6 +115,15 @@ class MainScoringActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
         window.navigationBarColor = ContextCompat.getColor(this, R.color.splash_window_bg)
+        val matchId = intent.getStringExtra(com.sportsxtreme.app.presentation.match.SelectPlayingTeamsActivity.EXTRA_MATCH_ID).orEmpty()
+        val userId = FirebaseAuth.getInstance().currentUser?.uid
+        if (matchId.isNotBlank() && !userId.isNullOrBlank()) {
+            FirebaseFirestore.getInstance().collection("matches").document(matchId)
+                .update(
+                    "scoringConfirmedAt", FieldValue.serverTimestamp(),
+                    "scoringConfirmedBy", userId
+                )
+        }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = pauseScoringAndFinish()
         })
