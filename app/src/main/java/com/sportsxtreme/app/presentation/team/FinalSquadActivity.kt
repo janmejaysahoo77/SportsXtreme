@@ -190,7 +190,8 @@ private fun rememberFinalSquadMembers(teamId: String): FinalSquadMembersState {
                                 name = (value["displayName"] as? String).orEmpty(),
                                 playingRole = (value["playingRole"] as? String).orEmpty().ifBlank { "Player" },
                                 teamRoles = ((value["roles"] ?: value["teamRoles"]) as? List<*>)
-                                    ?.filterIsInstance<String>().orEmpty()
+                                    ?.filterIsInstance<String>().orEmpty() +
+                                    listOfNotNull((value["role"] as? String)?.takeIf { it.isNotBlank() })
                             )
                         }.distinctBy { it.userId }
                     if (baseMembers.isEmpty()) {
@@ -258,9 +259,9 @@ private fun FinalSquadScreen(
     var matchRoles by remember(members) {
         mutableStateOf<Map<String, Set<String>>>(members.associate { member ->
             member.userId to buildSet<String> {
-                if ("CAPTAIN" in member.teamRoles) add("CAPTAIN")
-                if ("VICE_CAPTAIN" in member.teamRoles) add("VICE_CAPTAIN")
-                if (member.playingRole == "WICKET_KEEPER") add("WICKET_KEEPER")
+                if (member.teamRoles.any { it.matchesTeamRole("CAPTAIN") }) add("CAPTAIN")
+                if (member.teamRoles.any { it.matchesTeamRole("VICE_CAPTAIN") }) add("VICE_CAPTAIN")
+                if (member.playingRole.equals("WICKET_KEEPER", ignoreCase = true)) add("WICKET_KEEPER")
             }
         })
     }
@@ -389,6 +390,9 @@ private fun FinalSquadScreen(
         }
     }
 }
+
+private fun String.matchesTeamRole(role: String): Boolean =
+    trim().uppercase().replace(' ', '_') == role
 
 @Composable
 private fun SquadPlayerSkeleton(modifier: Modifier = Modifier) {

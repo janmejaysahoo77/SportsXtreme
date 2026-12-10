@@ -308,6 +308,7 @@ class SelectPlayingTeamsActivity : ComponentActivity() {
         }
         launcher.launch(Intent(this, RegisteredTeamsOfATournament::class.java)
             .putExtra(EXTRA_TOURNAMENT_ID, tournamentId)
+            .putExtra(EXTRA_MATCH_ID, intent.getStringExtra(EXTRA_MATCH_ID))
             .putExtra(EXTRA_TEAM_SLOT, slot)
             .putExtra(EXTRA_OTHER_TEAM_ID, if (slot == "A") teamB?.id else teamA?.id)
             .putExtra(EXTRA_TEAM_A_ID, teamA?.id)

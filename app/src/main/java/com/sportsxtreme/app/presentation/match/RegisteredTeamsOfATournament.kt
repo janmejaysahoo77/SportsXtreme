@@ -1,8 +1,10 @@
 package com.sportsxtreme.app.presentation.match
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +54,26 @@ class RegisteredTeamsOfATournament : ComponentActivity() {
         val selectedTeamId = intent.getStringExtra(
             if (slot == "A") SelectPlayingTeamsActivity.EXTRA_TEAM_A_ID else SelectPlayingTeamsActivity.EXTRA_TEAM_B_ID
         ).orEmpty()
+        val finalSquadLauncher = registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            if (result.resultCode != RESULT_OK) return@registerForActivityResult
+            val squadResult = result.data ?: return@registerForActivityResult
+            val resultSlot = squadResult.getStringExtra(SelectPlayingTeamsActivity.EXTRA_TEAM_SLOT).orEmpty()
+            val resultTeamId = squadResult.getStringExtra(
+                if (resultSlot == "A") SelectPlayingTeamsActivity.EXTRA_TEAM_A_ID else SelectPlayingTeamsActivity.EXTRA_TEAM_B_ID
+            ).orEmpty()
+            val resultTeamName = squadResult.getStringExtra(
+                if (resultSlot == "A") SelectPlayingTeamsActivity.EXTRA_TEAM_A_NAME else SelectPlayingTeamsActivity.EXTRA_TEAM_B_NAME
+            ).orEmpty()
+            if (resultTeamId.isBlank() || resultTeamName.isBlank()) return@registerForActivityResult
+            setResult(RESULT_OK, Intent().apply {
+                putExtra(SelectPlayingTeamsActivity.EXTRA_SELECTED_TEAM_ID, resultTeamId)
+                putExtra(SelectPlayingTeamsActivity.EXTRA_SELECTED_TEAM_NAME, resultTeamName)
+                putExtra(SelectPlayingTeamsActivity.EXTRA_TEAM_SLOT, resultSlot)
+            })
+            finish()
+        }
         setContent {
             val teams = rememberTournamentTeams(tournamentId)
             var selected by remember { mutableStateOf<RegisteredTournamentTeam?>(null) }
@@ -64,12 +86,17 @@ class RegisteredTeamsOfATournament : ComponentActivity() {
                 onSelect = { selected = it },
                 onDone = {
                     selected?.let { team ->
-                        setResult(RESULT_OK, intent
-                            .putExtra(SelectPlayingTeamsActivity.EXTRA_SELECTED_TEAM_ID, team.id)
-                            .putExtra(SelectPlayingTeamsActivity.EXTRA_SELECTED_TEAM_NAME, team.name)
-                            .putExtra(EXTRA_SELECTED_TEAM_LOGO_URL, team.logoUrl)
-                            .putExtra(SelectPlayingTeamsActivity.EXTRA_TEAM_SLOT, slot))
-                        finish()
+                        finalSquadLauncher.launch(
+                            Intent(this, com.sportsxtreme.app.presentation.team.FinalSquadActivity::class.java)
+                                .putExtra(SelectPlayingTeamsActivity.EXTRA_MATCH_ID, intent.getStringExtra(SelectPlayingTeamsActivity.EXTRA_MATCH_ID))
+                                .putExtra(SelectPlayingTeamsActivity.EXTRA_SELECTED_TEAM_ID, team.id)
+                                .putExtra(SelectPlayingTeamsActivity.EXTRA_SELECTED_TEAM_NAME, team.name)
+                                .putExtra(SelectPlayingTeamsActivity.EXTRA_TEAM_SLOT, slot)
+                                .putExtra(SelectPlayingTeamsActivity.EXTRA_TEAM_A_ID, intent.getStringExtra(SelectPlayingTeamsActivity.EXTRA_TEAM_A_ID))
+                                .putExtra(SelectPlayingTeamsActivity.EXTRA_TEAM_A_NAME, intent.getStringExtra(SelectPlayingTeamsActivity.EXTRA_TEAM_A_NAME))
+                                .putExtra(SelectPlayingTeamsActivity.EXTRA_TEAM_B_ID, intent.getStringExtra(SelectPlayingTeamsActivity.EXTRA_TEAM_B_ID))
+                                .putExtra(SelectPlayingTeamsActivity.EXTRA_TEAM_B_NAME, intent.getStringExtra(SelectPlayingTeamsActivity.EXTRA_TEAM_B_NAME))
+                        )
                     }
                 },
                 onBack = { finish() }
@@ -78,7 +105,6 @@ class RegisteredTeamsOfATournament : ComponentActivity() {
     }
 }
 
-private const val EXTRA_SELECTED_TEAM_LOGO_URL = "selected_team_logo_url"
 private data class RegisteredTournamentTeam(val id: String, val name: String, val logoUrl: String = "")
 
 @Composable
@@ -140,7 +166,7 @@ private fun RegisteredTeamsScreen(
             }
         }
         Button(onClick = onDone, enabled = selected != null, modifier = Modifier.fillMaxWidth()) {
-            Text("CONFIRM")
+            Text("NEXT")
         }
     }
 }
